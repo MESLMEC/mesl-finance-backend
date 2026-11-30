@@ -6,7 +6,7 @@ If a task needs a rule that is not ticked here, not in db/schema.sql, and not in
 decision: ask the user.
 
 ## Users and scope
-- [ ] B-01 Only the treasurer uses the system for now. No member logs in; a member-facing view is deferred.
+- [x] B-01 The treasurer manages the lab's money; every change is treasurer-only. Members log in with their campus account and may only read their own dues, their own fee payments and refunds, and the assets they still hold.
 - [ ] B-02 English only. Amounts are whole BDT. Start fresh: no import of old history.
 - [ ] B-03 The medium of money (cash, bKash, bank) and receipts are not tracked. Optional basic expense tags are allowed.
 - [ ] B-04 Sign-offs are paper-first; the software later generates printable invoices, vouchers and handover reports.
@@ -41,4 +41,4 @@ decision: ask the user.
 - [ ] B-25 "Handover" of assets means a tenure change (officers handing over to the next committee).
 
 ## Deployment
-- [ ] B-26 One treasurer login on a server. Earlier plan: Docker on that server; D-008 says Docker is out of scope for now.
+- [x] B-26 One server hosts the finance app. Every person authenticates through the campus account; the treasurer role is granted by the club admins.

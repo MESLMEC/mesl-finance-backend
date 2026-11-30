@@ -33,6 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PAYLOADS: list[tuple[str, str]] = [
     ("0002", "0002_asset_purchase_link"),
     ("0003", "0003_idempotency_keys"),
+    ("0004", "0004_member_identities"),
 ]
 
 
@@ -64,6 +65,15 @@ def test_payload_hash_matches_0002() -> None:
 def test_payload_hash_matches_0003() -> None:
     """The idempotency-keys payload (issue #4) is guarded like the first one."""
     revision, slug = PAYLOADS[1]
+    recorded = _load_revision(revision, slug).PAYLOAD_SHA256
+    assert isinstance(recorded, str)
+    payload = REPO_ROOT / "db" / "sql" / f"{slug}.sql"
+    assert hashlib.sha256(payload.read_bytes()).hexdigest() == recorded
+
+
+def test_payload_hash_matches_0004() -> None:
+    """The member-identities payload (issue #16, stage 0) is guarded like the others."""
+    revision, slug = PAYLOADS[2]
     recorded = _load_revision(revision, slug).PAYLOAD_SHA256
     assert isinstance(recorded, str)
     payload = REPO_ROOT / "db" / "sql" / f"{slug}.sql"
