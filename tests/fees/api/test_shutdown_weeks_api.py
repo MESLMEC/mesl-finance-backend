@@ -75,7 +75,7 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb
+from tests.conftest import ACTOR, TestDb
 
 EVENT_FIELDS = {"id", "week_start", "is_shutdown", "reason", "recorded_at", "recorded_by"}
 STATE_FIELDS = {"week_start", "event_id", "reason", "recorded_at", "recorded_by"}
@@ -167,7 +167,7 @@ async def test_set_shutdown_writes_one_row_per_named_week(
     assert [row["week_start"] for row in rows] == supplied
     assert all(row["is_shutdown"] is True for row in rows)
     assert all(row["reason"] == "campus incident" for row in rows)
-    assert all(row["recorded_by"] == USERNAME for row in rows)
+    assert all(row["recorded_by"] == ACTOR for row in rows)
 
 
 async def test_two_named_sundays_shut_exactly_two_weeks(
@@ -267,7 +267,7 @@ async def test_closed_tenure_rejects_a_shutdown(
 ) -> None:
     s0 = await sunday(lab)
     # Hand over: tenure 2 opens on s0+3, so last week's Sunday belongs to tenure 1.
-    await lab.owner.execute("SELECT close_tenure($1::date + 2, $2, 'T2')", s0, USERNAME)
+    await lab.owner.execute("SELECT close_tenure($1::date + 2, $2, 'T2')", s0, ACTOR)
     in_the_closed_tenure = s0 - timedelta(days=7)
 
     response = await shut(client, auth, in_the_closed_tenure)
@@ -324,7 +324,7 @@ async def test_list_shutdown_events_returns_the_rows_in_week_order(
         (second.isoformat(), True),
     ]
     assert all(set(item) == EVENT_FIELDS for item in items)
-    assert all(item["recorded_by"] == USERNAME for item in items)
+    assert all(item["recorded_by"] == ACTOR for item in items)
 
 
 async def test_list_shutdown_events_without_a_token_is_401(
@@ -380,7 +380,7 @@ async def test_state_returns_the_latest_event_per_week(
     assert item["week_start"] == week.isoformat()
     assert item["event_id"] == stored["id"]
     assert item["reason"] == "durga puja again"
-    assert item["recorded_by"] == USERNAME
+    assert item["recorded_by"] == ACTOR
     assert datetime.fromisoformat(item["recorded_at"]) == stored["recorded_at"]
 
 
@@ -408,7 +408,7 @@ async def test_state_excludes_closed_tenure_weeks(
     old_week = s0 - timedelta(days=7)
     assert (await shut(client, auth, old_week)).status_code == 201
     # Hand over: tenure 2 opens on s0+3, so old_week belongs to the closed tenure.
-    await lab.owner.execute("SELECT close_tenure($1::date + 2, $2, 'T2')", s0, USERNAME)
+    await lab.owner.execute("SELECT close_tenure($1::date + 2, $2, 'T2')", s0, ACTOR)
     new_week = s0 + timedelta(days=7)
     assert (await shut(client, auth, new_week)).status_code == 201
 

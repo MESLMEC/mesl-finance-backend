@@ -46,7 +46,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb
+from tests.conftest import ACTOR, TestDb
 
 RATE_FIELDS = {"id", "effective_from", "amount", "recorded_at", "recorded_by"}
 SUNDAY_CONSTRAINT = "fee_rates_effective_from_check"
@@ -113,13 +113,13 @@ async def test_create_rate_returns_201_and_stores_it(
     assert (body["effective_from"], body["amount"], body["recorded_by"]) == (
         s0.isoformat(),
         20,
-        USERNAME,
+        ACTOR,
     )
     stored = await stored_rate(lab, body["id"])
     assert (stored["effective_from"], stored["amount"], stored["recorded_by"]) == (
         s0,
         20,
-        USERNAME,
+        ACTOR,
     )
     assert datetime.fromisoformat(body["recorded_at"]) == stored["recorded_at"]
 

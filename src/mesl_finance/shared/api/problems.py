@@ -11,14 +11,20 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from mesl_finance.shared.errors import (
     DomainError,
+    Forbidden,
+    ProfileIncomplete,
     RuleViolation,
     Unauthorized,
     UnknownReference,
+    UpstreamUnavailable,
     ValidationFailed,
 )
 
 _STATUS: list[tuple[type[DomainError], int]] = [
     (Unauthorized, 401),
+    (Forbidden, 403),
+    (ProfileIncomplete, 403),
+    (UpstreamUnavailable, 503),
     (ValidationFailed, 422),
     (UnknownReference, 422),
     (RuleViolation, 409),

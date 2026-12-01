@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 POOL, EVENTS = 1, 2
 
@@ -40,7 +40,7 @@ async def test_a_deposit_lands_in_the_pool_by_default(
     assert (row["kind"], row["source"], row["recorded_by"], row["note"]) == (
         "deposit",
         "sponsorship",
-        USERNAME,
+        ACTOR,
         "sponsor",
     )
     assert (await balances(lab))[POOL] == 500

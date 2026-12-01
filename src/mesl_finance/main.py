@@ -2,7 +2,6 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import timedelta
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware  # re-exported from starlette, verified
@@ -20,10 +19,9 @@ from mesl_finance.assets.application.read_asset_state import (
 )
 from mesl_finance.assets.application.record_event import RecordAssetEvent
 from mesl_finance.assets.infrastructure.unit_of_work import SqlAssetUnitOfWork
-from mesl_finance.auth.api.router import router as auth_router
-from mesl_finance.auth.application.login import Login
-from mesl_finance.auth.infrastructure.credentials import Argon2CredentialChecker
-from mesl_finance.auth.infrastructure.tokens import JwtTokenService
+from mesl_finance.auth.application.resolve_actor import ResolveActor
+from mesl_finance.auth.infrastructure.oidc import OidcAccessTokenVerifier, OidcDiscovery
+from mesl_finance.auth.infrastructure.userinfo import OidcUserInfo
 from mesl_finance.cost_centers.api.router import router as cost_centers_router
 from mesl_finance.cost_centers.application.create_cost_center import CreateCostCenter
 from mesl_finance.cost_centers.application.get_cost_center_summary import (
@@ -71,8 +69,10 @@ from mesl_finance.members.application.end_membership import EndMembership
 from mesl_finance.members.application.list_adjustments import ListAdjustments
 from mesl_finance.members.application.list_members import ListMembers
 from mesl_finance.members.application.list_membership_periods import ListMembershipPeriods
+from mesl_finance.members.application.provision_member import ProvisionMember
 from mesl_finance.members.application.record_adjustment import RecordAdjustment
 from mesl_finance.members.application.start_membership import StartMembership
+from mesl_finance.members.infrastructure.identity import SqlMemberIdentityDirectory
 from mesl_finance.members.infrastructure.unit_of_work import SqlMemberUnitOfWork
 from mesl_finance.reconciliation.api.router import router as reconciliation_router
 from mesl_finance.reconciliation.application.read_reconciliation import (
@@ -139,11 +139,6 @@ Read `/redoc` for the per-feature walkthroughs summarized under each tag.
 """
 
 OPENAPI_TAGS = [
-    {
-        "name": "auth",
-        "description": "Log in. The treasurer's username/password come from server settings"
-        " (D-006); the bearer JWT they return is accepted by every other route",
-    },
     {
         "name": "ledger",
         "description": "The money ledger: deposits in, expenses out, transfers between"
@@ -228,9 +223,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """App factory. Run:  uvicorn --app-dir src mesl_finance.main:create_app --factory"""
     config = settings or Settings()  # pyright: ignore[reportCallIssue]
     engine = create_engine(config)
-    tokens = JwtTokenService(
-        config.jwt_secret.get_secret_value(), ttl=timedelta(hours=config.jwt_ttl_hours)
+    discovery = OidcDiscovery(config.oidc_issuer)
+    verifier = OidcAccessTokenVerifier(
+        issuer=config.oidc_issuer,
+        audience=config.oidc_audience,
+        roles_claim=config.oidc_roles_claim,
+        org_id=config.oidc_org_id,
+        discovery=discovery,
     )
+    userinfo = OidcUserInfo(discovery)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -245,7 +246,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     # Issue (Q-004): browser origins allowed to call the API, from MESL_CORS_ORIGINS.
     # Empty default keeps every response header-free (tests/api/test_cors.py). Bearer
-    # only, so no credentials mode (D-006); the API's whole surface is GET/POST.
+    # only, so no credentials mode; the API's whole surface is GET/POST.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
@@ -253,11 +254,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["authorization", "idempotency-key"],
     )
     app.state.engine = engine
-    app.state.token_service = tokens
-    app.state.login = Login(
-        Argon2CredentialChecker(config.auth_username, config.auth_password_hash.get_secret_value()),
-        tokens,
-    )
     app.state.record_deposit = RecordDeposit(lambda actor: SqlLedgerUnitOfWork(engine, actor))
     app.state.record_expense = RecordExpense(lambda actor: SqlLedgerUnitOfWork(engine, actor))
     app.state.record_refund = RecordRefund(lambda actor: SqlLedgerUnitOfWork(engine, actor))
@@ -291,7 +287,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def member_unit_of_work(actor: str) -> SqlMemberUnitOfWork:
         return SqlMemberUnitOfWork(engine, actor)
 
-    app.state.create_member = CreateMember(member_unit_of_work)
+    create_member = CreateMember(member_unit_of_work, config.oidc_issuer)
+    provision_member = ProvisionMember(create_member)
+    app.state.create_member = create_member
+    app.state.resolve_actor = ResolveActor(
+        verifier=verifier,
+        identities=SqlMemberIdentityDirectory(member_unit_of_work),
+        userinfo=userinfo,
+        provisioner=provision_member,
+    )
     app.state.list_members = ListMembers(member_unit_of_work)
     app.state.edit_member = EditMember(member_unit_of_work)
     app.state.start_membership = StartMembership(member_unit_of_work)
@@ -345,7 +349,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.list_holding_snapshots = ListHoldingSnapshots(tenure_unit_of_work)
 
     install_error_handlers(app)
-    app.include_router(auth_router, prefix=API_PREFIX)
     app.include_router(assets_router, prefix=API_PREFIX)
     app.include_router(ledger_router, prefix=API_PREFIX)
     app.include_router(envelopes_router, prefix=API_PREFIX)

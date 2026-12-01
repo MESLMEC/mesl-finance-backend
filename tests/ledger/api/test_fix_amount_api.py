@@ -27,7 +27,7 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 POOL, EVENTS, ADMIN = 1, 2, 3
 FIX_DAY = "2026-10-20"
@@ -284,7 +284,7 @@ async def test_a_fix_is_recorded_by_the_authenticated_treasurer(
         "SELECT recorded_by FROM ledger_transactions WHERE id = ANY($1::bigint[])",
         [body["reversal_id"], body["id"]],
     )
-    assert {r["recorded_by"] for r in rows} == {USERNAME}
+    assert {r["recorded_by"] for r in rows} == {ACTOR}
 
 
 async def test_an_unknown_entry_is_a_422_and_writes_nothing(

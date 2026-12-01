@@ -30,7 +30,7 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 POOL, EVENTS, ADMIN = 1, 2, 3
 
@@ -138,7 +138,7 @@ async def test_a_partial_edit_returns_the_labels_and_logs_only_that_field(
         "occurred_on": "2026-02-01",
         "source": "sponsorship",
     }
-    assert await history(lab) == [("note", "", "fees wk 27", USERNAME)]
+    assert await history(lab) == [("note", "", "fees wk 27", ACTOR)]
 
 
 async def test_editing_all_five_labels_at_once_returns_them(
@@ -177,9 +177,9 @@ async def test_editing_all_five_labels_at_once_returns_them(
         "occurred_on",
         "source",
     ]
-    assert rows[2] == ("cost_center_id", None, str(cost_center), USERNAME)
-    assert rows[3] == ("occurred_on", "2026-02-01", "2026-02-05", USERNAME)
-    assert rows[4] == ("source", "sponsorship", "donation", USERNAME)
+    assert rows[2] == ("cost_center_id", None, str(cost_center), ACTOR)
+    assert rows[3] == ("occurred_on", "2026-02-01", "2026-02-05", ACTOR)
+    assert rows[4] == ("source", "sponsorship", "donation", ACTOR)
 
 
 async def test_an_explicit_null_clears_the_tag_and_the_cost_center(
@@ -206,8 +206,8 @@ async def test_an_explicit_null_clears_the_tag_and_the_cost_center(
     body = response.json()
     assert (body["tag"], body["cost_center_id"]) == (None, None)
     assert await history(lab) == [
-        ("tag", "sponsor", None, USERNAME),
-        ("cost_center_id", str(cost_center), None, USERNAME),
+        ("tag", "sponsor", None, ACTOR),
+        ("cost_center_id", str(cost_center), None, ACTOR),
     ]
 
 
@@ -250,7 +250,7 @@ async def test_each_edit_is_logged_against_the_authenticated_treasurer(
 
     assert response.status_code == 200
     editors = await lab.owner.fetch("SELECT DISTINCT edited_by FROM ledger_label_edits")
-    assert [row["edited_by"] for row in editors] == [USERNAME]
+    assert [row["edited_by"] for row in editors] == [ACTOR]
 
 
 async def test_an_empty_body_is_a_422_and_writes_nothing(

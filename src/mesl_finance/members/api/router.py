@@ -110,15 +110,16 @@ def _found(view: MemberView | None, member_id: int) -> MemberView:
     "/members",
     status_code=201,
     summary="Add a member",
-    responses=problem_responses(401, 422),
+    responses=problem_responses(401, 409, 422),
 )
 async def post_member(
     body: CreateMemberRequest,
     user: Annotated[str, Depends(current_actor)],
     create_member: Annotated[CreateMember, Depends(get_create_member)],
 ) -> MemberOut:
-    """A person joined: `name` (+ optional `batch` and note). Blank name => 422.
+    """Add `name` and link an existing IdP user by `iam_subject` (+ optional labels).
 
+    The identity must not already belong to a member (409). Blank name => 422.
     Social info only — money starts flowing by itself: the membership period
     (periods/start) is what bills fee weeks (B-06), and the payments route
     via the ledger's deposits. A member who is created but has no period owes

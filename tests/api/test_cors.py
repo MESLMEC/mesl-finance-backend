@@ -40,9 +40,10 @@ def settings_with(origins: list[str] | None = None) -> Settings:
     return Settings(
         database_url="postgresql+asyncpg://labapp:change-me@localhost:5432/mesl",
         admin_database_url=SecretStr("postgresql://postgres:change-me@localhost:5432/mesl"),
-        jwt_secret=SecretStr("cors-tests-" + "x" * 32),
-        auth_username="treasurer",
-        auth_password_hash=SecretStr("$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA"),
+        oidc_issuer="https://cors-idp.example",
+        oidc_audience="401793034708069207",
+        oidc_roles_claim="urn:zitadel:iam:org:project:401793034708069207:roles",
+        oidc_org_id="401792999777905495",
         cors_origins=origins or [],
         _env_file=None,  # pyright: ignore[reportCallIssue]
     )

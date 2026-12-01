@@ -49,7 +49,7 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from tests.conftest import TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 RATE = 20
 
@@ -170,7 +170,7 @@ async def test_close_after_a_deposit_writes_one_carry_over_opening(
     assert opening["kind"] == "opening"
     assert opening["note"] == "Carry-over from 2026"
     assert opening["occurred_on"] == "2026-02-01"
-    assert opening["recorded_by"] == "treasurer"
+    assert opening["recorded_by"] == ACTOR
     assert opening["source"] is None
     assert opening["member_id"] is None
     assert opening["tag"] is None
@@ -206,8 +206,9 @@ async def test_arrears_survive_the_handover(
     assert ayesha["weeks_overdue"] == 1
 
     snapshots = await member_snapshots(client, auth, tenure_id=1)
-    assert len(snapshots) == 1
-    snap = snapshots[0]
+    by_member = {snapshot["member_id"]: snapshot for snapshot in snapshots}
+    assert set(by_member) == {int(ACTOR), member_id}
+    snap = by_member[member_id]
     assert (snap["member_id"], snap["owed"], snap["balance"]) == (member_id, RATE, -RATE)
 
 
@@ -227,6 +228,7 @@ async def test_a_settled_member_stays_settled_across_the_handover(
     assert bashir["weeks_overdue"] == 0
 
     snapshots = await member_snapshots(client, auth, tenure_id=1)
-    assert len(snapshots) == 1
-    snap = snapshots[0]
+    by_member = {snapshot["member_id"]: snapshot for snapshot in snapshots}
+    assert set(by_member) == {int(ACTOR), member_id}
+    snap = by_member[member_id]
     assert (snap["member_id"], snap["owed"], snap["balance"]) == (member_id, RATE, 0)

@@ -61,7 +61,7 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb
+from tests.conftest import ACTOR, TestDb
 
 ADJUSTMENT_FIELDS = {
     "id",
@@ -150,7 +150,7 @@ async def test_create_waiver_returns_201_and_stores_it(
         body["occurred_on"],
         body["note"],
         body["recorded_by"],
-    ) == (member_id, "waiver", 40, "2026-02-01", "left mid-week, forgiven", USERNAME)
+    ) == (member_id, "waiver", 40, "2026-02-01", "left mid-week, forgiven", ACTOR)
     stored = await stored_adjustment(lab, body["id"])
     assert (
         stored["member_id"],
@@ -159,7 +159,7 @@ async def test_create_waiver_returns_201_and_stores_it(
         stored["occurred_on"],
         stored["note"],
         stored["recorded_by"],
-    ) == (member_id, "waiver", 40, date(2026, 2, 1), "left mid-week, forgiven", USERNAME)
+    ) == (member_id, "waiver", 40, date(2026, 2, 1), "left mid-week, forgiven", ACTOR)
     assert datetime.fromisoformat(body["recorded_at"]) == stored["recorded_at"]
 
 
@@ -227,8 +227,8 @@ async def test_recorded_by_is_the_token_subject(
 
     response = await adjust(client, auth, member_id)
 
-    assert response.json()["recorded_by"] == USERNAME
-    assert (await stored_adjustment(lab, response.json()["id"]))["recorded_by"] == USERNAME
+    assert response.json()["recorded_by"] == ACTOR
+    assert (await stored_adjustment(lab, response.json()["id"]))["recorded_by"] == ACTOR
 
 
 async def test_unknown_member_is_404(

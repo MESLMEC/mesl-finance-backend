@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 POOL, EVENTS, ADMIN = 1, 2, 3
 
@@ -77,7 +77,7 @@ async def test_a_transfer_moves_money_from_one_envelope_to_another(
     assert (body["kind"], body["from_balance"], body["to_balance"]) == ("transfer", 300, 200)
     row = await lab.owner.fetchrow("SELECT * FROM ledger_transactions WHERE id = $1", body["id"])
     assert row is not None
-    assert (row["kind"], row["recorded_by"], row["note"]) == ("transfer", USERNAME, "for workshop")
+    assert (row["kind"], row["recorded_by"], row["note"]) == ("transfer", ACTOR, "for workshop")
     lines = await lab.owner.fetch(
         "SELECT envelope_id, amount FROM ledger_lines"
         " WHERE transaction_id = $1 ORDER BY envelope_id",

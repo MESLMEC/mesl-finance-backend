@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -30,12 +30,12 @@ import pytest
 import pytest_asyncio
 from alembic import command as alembic_command
 from alembic.config import Config as AlembicConfig
-from argon2 import PasswordHasher
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
 
 from mesl_finance.main import create_app
 from mesl_finance.shared.settings import Settings
+from tests.auth.oidc_support import OIDC_AUDIENCE, OIDC_ORG_ID, OIDC_ROLES_CLAIM, OIDCProvider
 
 ADMIN_DSN = os.environ.get(
     "TEST_ADMIN_DSN", "postgresql://postgres:postgres@localhost:5432/postgres"
@@ -134,20 +134,27 @@ async def lab(db: TestDb) -> TestDb:
 
 # ---- application-level fixtures: the real FastAPI app on top of the real test database ----
 
-USERNAME = "treasurer"
-PASSWORD = "correct horse battery staple"
-JWT_SECRET = "test-secret-" + "x" * 32
+ACTOR = "1"
 
 
 @pytest.fixture
-def settings(db: TestDb) -> Settings:
-    low_cost_hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)  # fast for tests
+def oidc_provider() -> Iterator[OIDCProvider]:
+    provider = OIDCProvider.start()
+    try:
+        yield provider
+    finally:
+        provider.close()
+
+
+@pytest.fixture
+def settings(db: TestDb, oidc_provider: OIDCProvider) -> Settings:
     return Settings(
         database_url=db.app_dsn.replace("postgresql://", "postgresql+asyncpg://", 1),
-        jwt_secret=SecretStr(JWT_SECRET),
-        auth_username=USERNAME,
-        auth_password_hash=SecretStr(low_cost_hasher.hash(PASSWORD)),
         admin_database_url=SecretStr(ADMIN_DSN),
+        oidc_issuer=oidc_provider.issuer,
+        oidc_audience=OIDC_AUDIENCE,
+        oidc_roles_claim=OIDC_ROLES_CLAIM,
+        oidc_org_id=OIDC_ORG_ID,
         _env_file=None,  # pyright: ignore[reportCallIssue]
     )
 
@@ -161,11 +168,22 @@ async def client(settings: Settings) -> AsyncIterator[AsyncClient]:
 
 
 @pytest_asyncio.fixture
-async def auth(client: AsyncClient) -> dict[str, str]:
-    response = await client.post(
-        "/api/v1/auth/login", json={"username": USERNAME, "password": PASSWORD}
+async def auth(db: TestDb, oidc_provider: OIDCProvider) -> dict[str, str]:
+    member_id = await db.owner.fetchval(
+        "INSERT INTO members(name) VALUES ('Treasurer') RETURNING id"
     )
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    await db.owner.execute(
+        "INSERT INTO member_identities(member_id, issuer, subject) VALUES ($1, $2, $3)",
+        member_id,
+        oidc_provider.issuer,
+        "treasurer-subject",
+    )
+    return oidc_provider.authorization()
+
+
+def new_iam_subject() -> str:
+    """Unique opaque subject for an existing test IdP user linked by member creation."""
+    return f"test-subject-{uuid.uuid4().hex}"
 
 
 def idempotent(auth_headers: dict[str, str], key: str) -> dict[str, str]:

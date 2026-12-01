@@ -65,7 +65,7 @@
             "type": "string"
           },
           "recorded_by": {
-            "description": "Investing treasurer \u2014 the JWT subject",
+            "description": "Investing treasurer \u2014 the finance member id",
             "title": "Recorded By",
             "type": "string"
           }
@@ -995,6 +995,11 @@
             "description": "Optional free label",
             "title": "Batch"
           },
+          "iam_subject": {
+            "description": "Existing campus IdP subject linked to this member",
+            "title": "Iam Subject",
+            "type": "string"
+          },
           "name": {
             "description": "Blank refused app-side (422)",
             "title": "Name",
@@ -1008,7 +1013,8 @@
           }
         },
         "required": [
-          "name"
+          "name",
+          "iam_subject"
         ],
         "title": "CreateMemberRequest",
         "type": "object"
@@ -2008,27 +2014,6 @@
         "title": "LabelEditRequest",
         "type": "object"
       },
-      "LoginRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "password": {
-            "description": "The treasurer's password (checked against the argon2 hash)",
-            "title": "Password",
-            "type": "string"
-          },
-          "username": {
-            "description": "The treasurer's username (server settings, D-006)",
-            "title": "Username",
-            "type": "string"
-          }
-        },
-        "required": [
-          "username",
-          "password"
-        ],
-        "title": "LoginRequest",
-        "type": "object"
-      },
       "MemberOut": {
         "properties": {
           "batch": {
@@ -2753,33 +2738,6 @@
           "note"
         ],
         "title": "SweepRequest",
-        "type": "object"
-      },
-      "TokenResponse": {
-        "properties": {
-          "access_token": {
-            "description": "The bearer JWT; send `Authorization: Bearer <token>`",
-            "title": "Access Token",
-            "type": "string"
-          },
-          "expires_at": {
-            "description": "When the token stops being accepted (72 h, D-006)",
-            "format": "date-time",
-            "title": "Expires At",
-            "type": "string"
-          },
-          "token_type": {
-            "default": "bearer",
-            "description": "Always 'bearer'",
-            "title": "Token Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "access_token",
-          "expires_at"
-        ],
-        "title": "TokenResponse",
         "type": "object"
       },
       "TransferCreated": {
@@ -4748,139 +4706,6 @@
         "summary": "Fix one event (reversal + replacement)",
         "tags": [
           "assets"
-        ]
-      }
-    },
-    "/api/v1/auth/login": {
-      "post": {
-        "description": "Trade the treasurer's username and password for a bearer JWT.\n\nReturns `{access_token, token_type: \"bearer\", expires_at}`; the token is\naccepted by every other route (D-006: one treasurer, hash from settings,\n72-hour validity). Wrong username or password answers 401\n`invalid_credentials` (application/problem+json); there is one login and\nno admin reset endpoint.",
-        "operationId": "login_api_v1_auth_login_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
-                  "properties": {
-                    "code": {
-                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
-                      "type": "string"
-                    },
-                    "detail": {
-                      "description": "What happened and what to do; names the offending id or constraint",
-                      "type": "string"
-                    },
-                    "status": {
-                      "description": "The HTTP status of the answer",
-                      "type": "integer"
-                    },
-                    "title": {
-                      "description": "Short human title of the problem class",
-                      "type": "string"
-                    },
-                    "type": {
-                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Unauthenticated: the bearer JWT is missing, expired or forged."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
-                  "properties": {
-                    "code": {
-                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
-                      "type": "string"
-                    },
-                    "detail": {
-                      "description": "What happened and what to do; names the offending id or constraint",
-                      "type": "string"
-                    },
-                    "errors": {
-                      "description": "The pydantic validation errors, one {loc, msg} each",
-                      "items": {
-                        "properties": {
-                          "loc": {
-                            "description": "Where in the request the value sits",
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "msg": {
-                            "description": "Why the value was refused",
-                            "type": "string"
-                          }
-                        },
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "status": {
-                      "description": "The HTTP status of the answer",
-                      "type": "integer"
-                    },
-                    "title": {
-                      "description": "Short human title of the problem class",
-                      "type": "string"
-                    },
-                    "type": {
-                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "errors"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The request shape is refused: non-whole BDT numbers, blank notes, unknown references, unknown fields, malformed ids."
-          }
-        },
-        "summary": "Log in",
-        "tags": [
-          "auth"
         ]
       }
     },
@@ -8303,7 +8128,7 @@
         ]
       },
       "post": {
-        "description": "A person joined: `name` (+ optional `batch` and note). Blank name => 422.\n\nSocial info only \u2014 money starts flowing by itself: the membership period\n(periods/start) is what bills fee weeks (B-06), and the payments route\nvia the ledger's deposits. A member who is created but has no period owes\nnothing (D-101's contract).",
+        "description": "Add `name` and link an existing IdP user by `iam_subject` (+ optional labels).\n\nThe identity must not already belong to a member (409). Blank name => 422.\nSocial info only \u2014 money starts flowing by itself: the membership period\n(periods/start) is what bills fee weeks (B-06), and the payments route\nvia the ledger's deposits. A member who is created but has no period owes\nnothing (D-101's contract).",
         "operationId": "post_member_api_v1_members_post",
         "requestBody": {
           "content": {
@@ -8365,6 +8190,46 @@
               }
             },
             "description": "Unauthenticated: the bearer JWT is missing, expired or forged."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "PostgreSQL owns the lab's rules and refused: money history is immutable, closed tenures are locked, balances have floors. A wrong amount is corrected with the fix/correction action, never edited in place."
           },
           "422": {
             "content": {
@@ -11576,10 +11441,6 @@
     }
   },
   "tags": [
-    {
-      "description": "Log in. The treasurer's username/password come from server settings (D-006); the bearer JWT they return is accepted by every other route",
-      "name": "auth"
-    },
     {
       "description": "The money ledger: deposits in, expenses out, transfers between envelopes, and the corrections (fix-amount, edit-labels). MONEY IS IMMUTABLE (D-080/B-18): fix-amount writes a reversal + a replacement in ONE transaction \u2014 there is no edit or delete endpoint, by design. `GET /entries` lists the current truth (fixed entries collapse into one line); it carries NO amounts on purpose (db/schema.sql:426-430)",
       "name": "ledger"

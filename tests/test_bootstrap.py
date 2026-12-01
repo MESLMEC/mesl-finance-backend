@@ -96,10 +96,11 @@ def _boot_env(
     database: str, role: str, new_password: str, *, with_admin: bool = True
 ) -> dict[str, str]:
     env = {
-        "MESL_AUTH_PASSWORD_HASH": "$argon2id$stub-passes-settings-validation",
-        "MESL_AUTH_USERNAME": "treasurer",
         "MESL_DATABASE_URL": _app_dsn(role, new_password, database),
-        "MESL_JWT_SECRET": "z" * 32,
+        "MESL_OIDC_ISSUER": "https://idp.example",
+        "MESL_OIDC_AUDIENCE": "401793034708069207",
+        "MESL_OIDC_ROLES_CLAIM": "urn:zitadel:iam:org:project:401793034708069207:roles",
+        "MESL_OIDC_ORG_ID": "401792999777905495",
     }
     if with_admin:
         env["MESL_ADMIN_DATABASE_URL"] = dsn_for(database)

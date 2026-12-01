@@ -1,23 +1,23 @@
-from dataclasses import dataclass
-from datetime import datetime
 from typing import Protocol
 
-
-@dataclass(frozen=True)
-class AccessToken:
-    token: str
-    expires_at: datetime
-
-
-class CredentialChecker(Protocol):
-    def verify(self, username: str, password: str) -> bool: ...
-
-
-class TokenIssuer(Protocol):
-    def issue(self, subject: str) -> AccessToken: ...
+from mesl_finance.auth.domain.principal import Principal
 
 
 class TokenVerifier(Protocol):
-    def verify(self, token: str) -> str:
-        """Return the subject, or raise InvalidToken."""
+    async def verify(self, token: str) -> Principal:
+        """Verify an access token and return its trusted claims."""
         ...
+
+
+class UserInfoProvider(Protocol):
+    async def name_for(self, access_token: str, subject: str) -> str | None:
+        """Return the profile name, or None when IdP profile lacks one."""
+        ...
+
+
+class IdentityDirectory(Protocol):
+    async def member_id_for(self, issuer: str, subject: str, actor: str) -> int | None: ...
+
+
+class MemberProvisioner(Protocol):
+    async def provision(self, name: str, subject: str, actor: str) -> int: ...

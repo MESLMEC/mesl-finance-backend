@@ -8,13 +8,13 @@ dependencies = [
     "sqlalchemy[asyncio]",
     "asyncpg",
     "pydantic-settings",
-    "pyjwt",
-    "argon2-cffi",
+    "pyjwt[crypto]",
+    "httpx",
     "alembic>=1.20.0",
 ]
 
 [dependency-groups]
-dev = ["pytest", "pytest-asyncio", "httpx", "ruff", "pyright", "asyncpg-stubs"]
+dev = ["pytest", "pytest-asyncio", "ruff", "pyright", "asyncpg-stubs"]
 
 [tool.uv]
 package = false

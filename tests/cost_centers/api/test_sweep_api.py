@@ -46,7 +46,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 POOL, EVENTS = 1, 2
 
@@ -217,7 +217,7 @@ async def test_the_sweep_writes_a_sweep_header_two_lines_and_no_session_row(
     assert dict(header) == {
         "kind": "sweep",
         "occurred_on": occurred_on,
-        "recorded_by": USERNAME,
+        "recorded_by": ACTOR,
         "note": "event over; leftover back to pool",
         "tag": None,
         "cost_center_id": cost_center_id,

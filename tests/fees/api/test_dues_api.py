@@ -62,7 +62,7 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from tests.conftest import TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 STANDING_FIELDS = {
     "member_id",
@@ -122,6 +122,20 @@ async def dues(client: AsyncClient, auth: dict[str, str]) -> list[dict[str, Any]
 
 def by_name(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {row["member_name"]: row for row in rows}
+
+
+def zero_standing(member_id: int, member_name: str) -> dict[str, Any]:
+    return {
+        "member_id": member_id,
+        "member_name": member_name,
+        "is_member_now": False,
+        "weeks_owed": 0,
+        "owed": 0,
+        "credits": 0,
+        "balance": 0,
+        "weeks_overdue": 0,
+        "oldest_unpaid_week": None,
+    }
 
 
 async def pay(
@@ -216,9 +230,10 @@ async def test_the_dues_list_every_member_with_the_nine_fields(
 
     rows = await dues(client, auth)
 
-    assert len(rows) == 3
+    assert len(rows) == 4
     for row in rows:
         assert set(row) == STANDING_FIELDS
+    assert by_name(rows)["Treasurer"] == zero_standing(int(ACTOR), "Treasurer")
     assert by_name(rows)["Ayesha"] == {
         "member_id": ayesha,
         "member_name": "Ayesha",
@@ -268,8 +283,8 @@ async def test_the_dues_are_ordered_by_weeks_overdue_then_name(
 
     rows = await dues(client, auth)
 
-    assert [row["member_name"] for row in rows] == ["Ayesha", "Bashir", "Chitra"]
-    assert [row["weeks_overdue"] for row in rows] == [1, 0, 0]
+    assert [row["member_name"] for row in rows] == ["Ayesha", "Bashir", "Chitra", "Treasurer"]
+    assert [row["weeks_overdue"] for row in rows] == [1, 0, 0, 0]
 
 
 async def test_the_dues_agree_with_the_view(
@@ -305,7 +320,7 @@ async def test_the_dues_agree_with_the_view(
         }
         for row in view
     ]
-    assert len(rows) == 3
+    assert len(rows) == 4
     assert rows == expected
 
 
@@ -319,17 +334,8 @@ async def test_a_member_with_no_period_owes_nothing(
     rows = await dues(client, auth)
 
     assert rows == [
-        {
-            "member_id": member,
-            "member_name": "Later",
-            "is_member_now": False,
-            "weeks_owed": 0,
-            "owed": 0,
-            "credits": 0,
-            "balance": 0,
-            "weeks_overdue": 0,
-            "oldest_unpaid_week": None,
-        }
+        zero_standing(member, "Later"),
+        zero_standing(int(ACTOR), "Treasurer"),
     ]
 
 

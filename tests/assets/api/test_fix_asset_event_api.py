@@ -52,7 +52,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent, new_iam_subject
 
 EVENT_FIELDS = {
     "id",
@@ -101,7 +101,9 @@ async def purchase_expense(client: AsyncClient, auth: dict[str, str], amount: in
 
 
 async def borrower(client: AsyncClient, auth: dict[str, str], name: str = "Basana") -> int:
-    member = await client.post("/api/v1/members", json={"name": name}, headers=auth)
+    member = await client.post(
+        "/api/v1/members", json={"name": name, "iam_subject": new_iam_subject()}, headers=auth
+    )
     assert member.status_code == 201
     started = await client.post(
         f"/api/v1/members/{member.json()['id']}/periods/start",
@@ -225,7 +227,7 @@ async def test_fixing_a_mistaken_lend_reverses_and_replaces_it(
         "SELECT recorded_by, occurred_on FROM asset_events WHERE id = ANY($1::bigint[])",
         [body["reversal_id"], body["id"]],
     )
-    assert {row["recorded_by"] for row in recorded} == {USERNAME}
+    assert {row["recorded_by"] for row in recorded} == {ACTOR}
     assert all(row["occurred_on"].isoformat() == FIX_DAY for row in recorded)
 
 

@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 POOL, EVENTS = 1, 2
 
@@ -60,7 +60,7 @@ async def test_an_expense_spends_from_the_named_envelope(
     assert (body["kind"], body["balance"]) == ("expense", 350)
     row = await lab.owner.fetchrow("SELECT * FROM ledger_transactions WHERE id = $1", body["id"])
     assert row is not None
-    assert (row["kind"], row["recorded_by"]) == ("expense", USERNAME)
+    assert (row["kind"], row["recorded_by"]) == ("expense", ACTOR)
     line = await lab.owner.fetchrow(
         "SELECT envelope_id, amount FROM ledger_lines WHERE transaction_id = $1", body["id"]
     )

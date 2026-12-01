@@ -61,7 +61,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent, new_iam_subject
 
 EVENT_FIELDS = {
     "id",
@@ -111,7 +111,9 @@ async def purchase_expense(client: AsyncClient, auth: dict[str, str], amount: in
 async def borrower(
     client: AsyncClient, auth: dict[str, str], name: str = "Ayesha"
 ) -> dict[str, Any]:
-    member = await client.post("/api/v1/members", json={"name": name}, headers=auth)
+    member = await client.post(
+        "/api/v1/members", json={"name": name, "iam_subject": new_iam_subject()}, headers=auth
+    )
     assert member.status_code == 201
     started = await client.post(
         f"/api/v1/members/{member.json()['id']}/periods/start",
@@ -219,7 +221,7 @@ async def test_acquired_with_source_and_its_purchase_link_is_stored(
         "acquired",
         "purchase",
         None,
-        USERNAME,
+        ACTOR,
     )
     assert row["ledger_transaction_id"] == expense_id
 

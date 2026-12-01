@@ -49,7 +49,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb
+from tests.conftest import ACTOR, TestDb, new_iam_subject
 
 PERIOD_FIELDS = {"id", "member_id", "start_date", "end_date"}
 
@@ -61,7 +61,11 @@ def assert_problem(response: Any, status: int, code: str) -> None:
 
 
 async def member(client: AsyncClient, auth: dict[str, str], name: str = "Ayesha") -> dict[str, Any]:
-    response = await client.post("/api/v1/members", json={"name": name}, headers=auth)
+    response = await client.post(
+        "/api/v1/members",
+        json={"name": name, "iam_subject": new_iam_subject()},
+        headers=auth,
+    )
     assert response.status_code == 201
     return response.json()
 
@@ -174,11 +178,11 @@ async def test_start_inside_a_closed_tenure_is_409(
     await lab.app.execute(
         "INSERT INTO fee_rates (effective_from, amount, recorded_by) VALUES ($1, 20, $2)",
         s0,
-        USERNAME,
+        ACTOR,
     )
     # Hand over: tenure 2 opens on s0+3, so a period whose first billable week
     # is s0 would owe weeks inside a closed tenure.
-    await lab.owner.execute("SELECT close_tenure($1::date + 2, $2, 'T2')", s0, USERNAME)
+    await lab.owner.execute("SELECT close_tenure($1::date + 2, $2, 'T2')", s0, ACTOR)
 
     response = await start(
         client, auth, person["id"], start_date=(s0 - timedelta(days=7)).isoformat()
@@ -263,7 +267,7 @@ async def test_end_inside_a_closed_tenure_is_409(
     person = await member(client, auth)
     started = await start(client, auth, person["id"], start_date="2026-09-01")
     assert started.status_code == 201
-    await lab.owner.execute("SELECT close_tenure('2026-10-01', $1, 'T2')", USERNAME)
+    await lab.owner.execute("SELECT close_tenure('2026-10-01', $1, 'T2')", ACTOR)
 
     response = await end(client, auth, person["id"], end_date="2026-09-15")
 

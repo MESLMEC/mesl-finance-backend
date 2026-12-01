@@ -58,3 +58,18 @@ class InvalidCredentials(Unauthorized):
 class InvalidToken(Unauthorized):
     code = "invalid_token"
     title = "Missing, expired or invalid token"
+
+
+class Forbidden(DomainError):
+    code = "forbidden"
+    title = "Forbidden"
+
+
+class ProfileIncomplete(DomainError):
+    code = "profile_incomplete"
+    title = "Profile incomplete"
+
+
+class UpstreamUnavailable(DomainError):
+    code = "upstream_unavailable"
+    title = "Identity provider unavailable"

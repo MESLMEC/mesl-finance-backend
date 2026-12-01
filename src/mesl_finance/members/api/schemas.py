@@ -16,6 +16,7 @@ class CreateMemberRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(description="Blank refused app-side (422)")
+    iam_subject: str = Field(description="Existing campus IdP subject linked to this member")
     batch: str | None = Field(default=None, description="Optional free label")
     note: str = Field(default="", description="Optional note")
 
@@ -55,7 +56,7 @@ class AdjustmentOut(BaseModel):
     occurred_on: date = Field(description="The day it took effect (open tenure only)")
     note: str = Field(description="REQUIRED for waiver and correction")
     recorded_at: datetime = Field(description="When it was recorded")
-    recorded_by: str = Field(description="Investing treasurer — the JWT subject")
+    recorded_by: str = Field(description="Investing treasurer — the finance member id")
 
 
 class CreateAdjustmentRequest(BaseModel):

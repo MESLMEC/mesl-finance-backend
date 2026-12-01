@@ -11,7 +11,7 @@ is 404, Q5=a the end action picks the single open period, Q7=a `MemberOut` is
 translator gains one 23P01 rule (pinned in
 tests/shared/test_error_translator.py), Q10=a a partial edit where only the
 supplied fields change and an explicit null clears `batch`, Q11=a create takes
-`name` plus optional `batch`/`note`.
+`iam_subject`, `name`, and optional `batch`/`note`.
 
 Contract this file pins:
     POST /api/v1/members                 201  MemberOut
@@ -44,13 +44,13 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import TestDb
+from tests.conftest import ACTOR, TestDb, new_iam_subject
 
 FIELDS = {"id", "name", "batch", "note"}
 
 
 def member_body(**overrides: Any) -> dict[str, Any]:
-    body: dict[str, Any] = {"name": "Ayesha"}
+    body: dict[str, Any] = {"name": "Ayesha", "iam_subject": new_iam_subject()}
     body.update(overrides)
     return body
 
@@ -114,10 +114,11 @@ async def test_blank_name_is_refused(
     client: AsyncClient, lab: TestDb, auth: dict[str, str], name: str
 ) -> None:
     """Q6=b: the app refuses it before SQL, on create and on edit."""
+    before = await member_count(lab)
     response = await client.post("/api/v1/members", json=member_body(name=name), headers=auth)
 
     assert_problem(response, 422, "validation_failed")
-    assert await member_count(lab) == 0
+    assert await member_count(lab) == before
 
     member = await created(client, auth)
     response = await client.post(
@@ -132,7 +133,7 @@ async def test_extra_field_is_422(client: AsyncClient, lab: TestDb, auth: dict[s
     response = await client.post("/api/v1/members", json=member_body(colour="red"), headers=auth)
 
     assert_problem(response, 422, "validation_error")
-    assert await member_count(lab) == 0
+    assert await member_count(lab) == 1
 
 
 # ---- list -------------------------------------------------------------------
@@ -148,7 +149,7 @@ async def test_list_members_is_id_ordered(
 
     assert response.status_code == 200
     rows = response.json()
-    assert [row["id"] for row in rows] == [first["id"], second["id"]]
+    assert [row["id"] for row in rows] == [int(ACTOR), first["id"], second["id"]]
     assert all(set(row) == FIELDS for row in rows)  # no extra keys
 
 
@@ -221,7 +222,7 @@ async def test_edit_unknown_member_is_404(
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
-        ("POST", "/api/v1/members", {"name": "Ayesha"}),
+        ("POST", "/api/v1/members", {"name": "Ayesha", "iam_subject": "unauthed"}),
         ("GET", "/api/v1/members", None),
         ("POST", "/api/v1/members/1/edit", {"note": "x"}),
         ("POST", "/api/v1/members/1/periods/start", {"start_date": "2026-02-01"}),

@@ -13,7 +13,7 @@ Changes are issue-driven (see [Making changes](#making-changes)). Backlog items 
 
 - Python 3.14+ (developed on 3.15), managed with [uv](https://docs.astral.sh/uv/)
 - FastAPI, SQLAlchemy 2.x (Core only, asyncpg driver), Alembic, PostgreSQL 18 (dev)
-- Auth: argon2 password verification, PyJWT access tokens (72 h)
+- Auth: campus OIDC JWT access tokens verified with RS256/JWKS
 
 ## Architecture
 
@@ -51,10 +51,10 @@ Copy `.env.example` to `.env` (never commit `.env`) and fill in the values:
 |---|---|
 | `MESL_DATABASE_URL` | App DSN. The app connects as the limited `labapp` role, never as the owner. |
 | `MESL_ADMIN_DATABASE_URL` | Owner/superuser DSN, used only by migrations, bootstrap and tests — never the running app. |
-| `MESL_JWT_SECRET` | HMAC secret for JWT signing. |
-| `MESL_JWT_TTL_HOURS` | Access-token lifetime in hours (default 72). |
-| `MESL_AUTH_USERNAME` | The treasurer's username (the only login). |
-| `MESL_AUTH_PASSWORD_HASH` | argon2 hash of the treasurer's password. Generate one with `uv run python -m mesl_finance.auth.infrastructure.hash_cli`. |
+| `MESL_OIDC_ISSUER` | Campus OIDC issuer URL. |
+| `MESL_OIDC_AUDIENCE` | Finance project's audience identifier. |
+| `MESL_OIDC_ROLES_CLAIM` | Access-token claim containing project roles. |
+| `MESL_OIDC_ORG_ID` | Organization whose role grant is accepted. |
 | `MESL_TIMEZONE` | Database timezone (default `Asia/Dhaka`). |
 
 ### 2. Migrate and bootstrap
@@ -85,8 +85,10 @@ uv run uvicorn --app-dir src mesl_finance.main:create_app --factory
 ## API
 
 - Everything lives under the `/api/v1` prefix; `/docs` and `/openapi.json` stay at the root.
-- One public login route (`POST /api/v1/auth/login`). There are no users in the database — the
-  single treasurer's credentials come from the environment.
+- There is no local login route or application-managed password. Send the campus OIDC access
+  token as a bearer token. Roles come from the configured access-token claim, and the API accepts
+  `treasurer` only when granted by `MESL_OIDC_ORG_ID`. First login with a finance role provisions
+  the member from the OIDC userinfo `name`; the IdP account must exist first.
 - Errors are RFC 9457 problem JSON (`problem+json`), produced by one shared error translator.
 - The API contract is the generated [`docs/openapi.json`](docs/openapi.json); there is no handwritten
   contract file. Regenerate it after any route change with:

@@ -41,11 +41,20 @@ class MemberRepository(Protocol):
         ...
 
 
+class MemberIdentityRepository(Protocol):
+    async def member_id_for(self, issuer: str, subject: str) -> int | None: ...
+
+    async def add(self, member_id: int, issuer: str, subject: str) -> None: ...
+
+
 class MemberUnitOfWork(UnitOfWork, Protocol):
-    """The members' transaction scope: the shared scope plus its repository."""
+    """The members' transaction scope: the shared scope plus its repositories."""
 
     @property
     def members(self) -> MemberRepository: ...
+
+    @property
+    def identities(self) -> MemberIdentityRepository: ...
 
 
 class AdjustmentRepository(Protocol):

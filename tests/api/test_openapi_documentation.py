@@ -31,8 +31,7 @@ Library facts verified in installed source this session:
 
 EXPECTED_ERRORS below is the per-op exact 4xx table, derived from the
 approved API tests this session:
-- 401 on every op except /auth/login (D-158 Q2=a: the bearer JWT is required
-  like every other read; every op but login sits behind `current_actor`);
+- 401 on every operation (the bearer OIDC access token is required everywhere);
 - 404 only where the approved tests pin an adapter pre-check (members D-101
   Q3=a, envelopes D-066 Q5=a, cost centers D-070/D-122, assets D-129 Q6=a /
   D-133 Q4=a, snapshots D-154 Q4=a);
@@ -62,7 +61,6 @@ from tests.api.test_export_openapi import EXPECTED_OPERATIONS, schema_only_setti
 # Every entry cites its derivation in the module docstring above; the
 # meta-test below fails the project the moment the table goes stale.
 EXPECTED_ERRORS: dict[tuple[str, str], list[int]] = {
-    ("POST", "/api/v1/auth/login"): [401, 422],
     ("GET", "/api/v1/health"): [401],
     ("GET", "/api/v1/entries"): [401, 422],
     ("POST", "/api/v1/deposits"): [401, 409, 422],
@@ -85,7 +83,7 @@ EXPECTED_ERRORS: dict[tuple[str, str], list[int]] = {
     ("POST", "/api/v1/cost-centers/{cost_center_id}/status"): [401, 404, 409, 422],
     ("GET", "/api/v1/cost-centers/{cost_center_id}/summary"): [401, 404],
     ("POST", "/api/v1/sweeps"): [401, 409, 422],
-    ("POST", "/api/v1/members"): [401, 422],
+    ("POST", "/api/v1/members"): [401, 409, 422],
     ("GET", "/api/v1/members"): [401],
     ("POST", "/api/v1/members/{member_id}/edit"): [401, 404, 422],
     ("POST", "/api/v1/members/{member_id}/periods/start"): [401, 404, 409, 422],
@@ -119,7 +117,6 @@ EXPECTED_ERRORS: dict[tuple[str, str], list[int]] = {
 }
 
 TAG_NAMES = (
-    "auth",
     "assets",
     "ledger",
     "envelopes",

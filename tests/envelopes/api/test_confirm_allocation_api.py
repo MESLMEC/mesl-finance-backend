@@ -50,7 +50,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 POOL, EVENTS, ADMIN = 1, 2, 3
 
@@ -317,7 +317,7 @@ async def test_one_transfer_header_one_pool_line_and_one_session_row(
     assert dict(header) == {
         "kind": "transfer",
         "occurred_on": occurred_on,
-        "recorded_by": USERNAME,
+        "recorded_by": ACTOR,
         "note": "second allocation",
         "tag": "allocation",
     }
@@ -333,7 +333,7 @@ async def test_one_transfer_header_one_pool_line_and_one_session_row(
         "SELECT ledger_transaction_id, recorded_by FROM allocation_sessions"
     )
     assert [(int(row["ledger_transaction_id"]), str(row["recorded_by"])) for row in sessions] == [
-        (body["id"], USERNAME)
+        (body["id"], ACTOR)
     ]
 
 

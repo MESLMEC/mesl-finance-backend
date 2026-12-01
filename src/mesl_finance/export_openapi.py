@@ -31,9 +31,10 @@ def _schema_only_settings() -> Settings:
     return Settings(
         database_url="postgresql+asyncpg://labapp:change-me@localhost:5432/mesl",
         admin_database_url=SecretStr("postgresql://postgres:change-me@localhost:5432/mesl"),
-        jwt_secret=SecretStr("schema-export-only-" + "x" * 20),
-        auth_username="treasurer",
-        auth_password_hash=SecretStr("$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA"),
+        oidc_issuer="https://schema-only.example",
+        oidc_audience="401793034708069207",
+        oidc_roles_claim="urn:zitadel:iam:org:project:401793034708069207:roles",
+        oidc_org_id="401792999777905495",
         _env_file=None,  # pyright: ignore[reportCallIssue]
     )
 

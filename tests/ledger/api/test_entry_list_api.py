@@ -30,7 +30,7 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 ENTRY_KEYS = {
     "id",
@@ -128,7 +128,7 @@ async def insert_entry(
             tenure_id,
             kind,
             occurred_on,
-            USERNAME,
+            ACTOR,
             note,
             source,
         )
@@ -195,7 +195,7 @@ async def test_a_list_item_carries_the_approved_fields(
     assert item["kind"] == "deposit"
     assert item["occurred_on"] == "2026-02-01"
     assert isinstance(item["recorded_at"], str) and item["recorded_at"]
-    assert item["recorded_by"] == USERNAME
+    assert item["recorded_by"] == ACTOR
     assert item["note"] == "sponsor money"
     assert item["tag"] == "sponsors"
     assert item["cost_center_id"] == cost_center_id
@@ -257,7 +257,7 @@ async def test_the_list_can_be_filtered_by_tenure(
     first_tenure_id = await deposit(client, auth)
     # Only ONE tenure may be open at a time (db/schema.sql:40), so hand over through
     # the schema's own close function; it writes the carry-over opening in tenure 2.
-    await lab.owner.execute("SELECT close_tenure('2026-12-31', $1, '2027')", USERNAME)
+    await lab.owner.execute("SELECT close_tenure('2026-12-31', $1, '2027')", ACTOR)
     opening_id = int(
         await lab.owner.fetchval(
             "SELECT id FROM ledger_transactions WHERE tenure_id = 2 AND kind = 'opening'"
@@ -423,7 +423,7 @@ async def test_a_carry_over_opening_lists_its_lines(
     # Only ONE tenure may be open at a time (db/schema.sql:40); close_tenure carries the
     # closing balances into the next tenure as the opening entry's lines.
     await deposit(client, auth, amount=300)
-    await lab.owner.execute("SELECT close_tenure('2026-12-31', $1, '2027')", USERNAME)
+    await lab.owner.execute("SELECT close_tenure('2026-12-31', $1, '2027')", ACTOR)
 
     listed = await entries(client, auth, tenure_id=2)
 
@@ -438,7 +438,7 @@ async def test_the_tenure_filter_still_applies_with_lines(
     client: AsyncClient, lab: TestDb, auth: dict[str, str]
 ) -> None:
     first_tenure_id = await deposit(client, auth, amount=300)
-    await lab.owner.execute("SELECT close_tenure('2026-12-31', $1, '2027')", USERNAME)
+    await lab.owner.execute("SELECT close_tenure('2026-12-31', $1, '2027')", ACTOR)
     opening_id = int(
         await lab.owner.fetchval(
             "SELECT id FROM ledger_transactions WHERE tenure_id = 2 AND kind = 'opening'"

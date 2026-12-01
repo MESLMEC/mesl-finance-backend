@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import USERNAME, TestDb, idempotent
+from tests.conftest import ACTOR, TestDb, idempotent
 
 POOL = 1
 
@@ -67,7 +67,7 @@ async def test_a_refund_is_a_member_linked_expense_out_of_the_pool(
         "expense",
         member,
         None,
-        USERNAME,
+        ACTOR,
     )
     line = await lab.owner.fetchrow(
         "SELECT envelope_id, amount FROM ledger_lines WHERE transaction_id = $1", body["id"]

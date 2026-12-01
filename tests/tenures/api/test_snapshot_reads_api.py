@@ -34,7 +34,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import TestDb
+from tests.conftest import ACTOR, TestDb
 
 SNAPSHOT_ROUTES = ("member-snapshots", "asset-snapshots", "holding-snapshots")
 
@@ -55,50 +55,78 @@ async def close_tenure(client: AsyncClient, auth: dict[str, str]) -> dict[str, A
     return response.json()
 
 
-async def seed_handover(db: TestDb) -> None:
-    """member 1 + asset 1 (acquired 5, lent 1 to member 1) -> one snapshot row each."""
+async def seed_handover(db: TestDb) -> int:
+    """A new member and one asset with a non-zero holding."""
     async with db.app.transaction():
-        await db.app.execute("INSERT INTO members(name) VALUES ('Ayesha')")
-        await db.app.execute(
-            "INSERT INTO membership_periods(member_id, start_date) VALUES (1, '2026-01-01')"
+        member_id = int(
+            await db.app.fetchval("INSERT INTO members(name) VALUES ('Ayesha') RETURNING id")
         )
         await db.app.execute(
-            "INSERT INTO assets(name, mode, ownership) VALUES ('Laptop', 'counted', 'lab')"
+            "INSERT INTO membership_periods(member_id, start_date) VALUES ($1, '2026-01-01')",
+            member_id,
+        )
+        asset_id = int(
+            await db.app.fetchval(
+                "INSERT INTO assets(name, mode, ownership)"
+                " VALUES ('Laptop', 'counted', 'lab') RETURNING id"
+            )
         )
         await db.app.execute(
             "INSERT INTO asset_events(asset_id, kind, quantity, occurred_on, recorded_by, source)"
-            " VALUES (1, 'acquired', 5, '2026-01-02', 'treasurer', 'admin')"
+            " VALUES ($1, 'acquired', 5, '2026-01-02', $2, 'admin')",
+            asset_id,
+            ACTOR,
         )
         await db.app.execute(
             "INSERT INTO asset_events"
             "(asset_id, kind, quantity, occurred_on, recorded_by, member_id)"
-            " VALUES (1, 'lent', 1, '2026-01-03', 'treasurer', 1)"
+            " VALUES ($1, 'lent', 1, '2026-01-03', $2, $3)",
+            asset_id,
+            ACTOR,
+            member_id,
         )
+    return member_id
 
 
-async def seed_order(db: TestDb) -> None:
-    """Two members and two assets, both lent to member 1, to pin primary-key order."""
+async def seed_order(db: TestDb) -> tuple[int, int]:
+    """Two new members and assets; both assets are lent to Zara."""
     async with db.app.transaction():
-        await db.app.execute("INSERT INTO members(name) VALUES ('Zara'), ('Adam')")
+        member_rows = await db.app.fetch(
+            "INSERT INTO members(name) VALUES ('Zara'), ('Adam') RETURNING id, name"
+        )
+        member_ids = {row["name"]: int(row["id"]) for row in member_rows}
+        zara_id, adam_id = member_ids["Zara"], member_ids["Adam"]
         await db.app.execute(
             "INSERT INTO membership_periods(member_id, start_date)"
-            " VALUES (1, '2026-01-01'), (2, '2026-01-01')"
+            " VALUES ($1, '2026-01-01'), ($2, '2026-01-01')",
+            zara_id,
+            adam_id,
         )
-        await db.app.execute(
+        asset_rows = await db.app.fetch(
             "INSERT INTO assets(name, mode, ownership)"
-            " VALUES ('Beta', 'counted', 'lab'), ('Alpha', 'counted', 'lab')"
+            " VALUES ('Beta', 'counted', 'lab'), ('Alpha', 'counted', 'lab') RETURNING id, name"
         )
+        asset_ids = {row["name"]: int(row["id"]) for row in asset_rows}
+        asset_one, asset_two = asset_ids["Beta"], asset_ids["Alpha"]
         await db.app.execute(
             "INSERT INTO asset_events(asset_id, kind, quantity, occurred_on, recorded_by, source)"
-            " VALUES (1, 'acquired', 5, '2026-01-02', 'treasurer', 'admin'),"
-            " (2, 'acquired', 5, '2026-01-02', 'treasurer', 'admin')"
+            " VALUES ($1, 'acquired', 5, '2026-01-02', $3, 'admin'),"
+            " ($2, 'acquired', 5, '2026-01-02', $3, 'admin')",
+            asset_one,
+            asset_two,
+            ACTOR,
         )
         await db.app.execute(
             "INSERT INTO asset_events"
             "(asset_id, kind, quantity, occurred_on, recorded_by, member_id)"
-            " VALUES (1, 'lent', 1, '2026-01-03', 'treasurer', 1),"
-            " (2, 'lent', 1, '2026-01-03', 'treasurer', 1)"
+            " VALUES ($1, 'lent', 1, '2026-01-03', $3, $4),"
+            " ($2, 'lent', 1, '2026-01-03', $3, $4)",
+            asset_one,
+            asset_two,
+            ACTOR,
+            zara_id,
         )
+    return zara_id, adam_id
 
 
 # ---- the saved rows ----------------------------------------------------------
@@ -107,7 +135,7 @@ async def seed_order(db: TestDb) -> None:
 async def test_member_snapshots_return_the_saved_rows(
     client: AsyncClient, lab: TestDb, auth: dict[str, str]
 ) -> None:
-    await seed_handover(lab)
+    member_id = await seed_handover(lab)
     await close_tenure(client, auth)
 
     response = await client.get("/api/v1/tenures/1/member-snapshots", headers=auth)
@@ -117,7 +145,8 @@ async def test_member_snapshots_return_the_saved_rows(
         "SELECT tenure_id, member_id, as_of, weeks_owed, owed, credits, balance, weeks_overdue"
         " FROM tenure_member_snapshots ORDER BY tenure_id, member_id"
     )
-    assert len(saved) == 1
+    assert len(saved) == 2
+    assert [int(row["member_id"]) for row in saved] == [int(ACTOR), member_id]
     assert response.json() == [
         {
             "tenure_id": int(r["tenure_id"]),
@@ -191,7 +220,7 @@ async def test_holding_snapshots_return_the_saved_rows(
 # ---- empty and ordering ------------------------------------------------------
 
 
-async def test_empty_snapshots_return_empty_arrays(
+async def test_empty_handover_keeps_only_the_zero_member_snapshot(
     client: AsyncClient, lab: TestDb, auth: dict[str, str]
 ) -> None:
     await close_tenure(client, auth)
@@ -199,23 +228,32 @@ async def test_empty_snapshots_return_empty_arrays(
     for route in SNAPSHOT_ROUTES:
         response = await client.get(f"/api/v1/tenures/1/{route}", headers=auth)
         assert response.status_code == 200
-        assert response.json() == []
+        if route == "member-snapshots":
+            rows = response.json()
+            assert len(rows) == 1
+            assert rows[0]["member_id"] == int(ACTOR)
+            assert rows[0]["weeks_owed"] == rows[0]["owed"] == 0
+        else:
+            assert response.json() == []
 
 
 async def test_snapshot_rows_use_primary_key_order(
     client: AsyncClient, lab: TestDb, auth: dict[str, str]
 ) -> None:
-    await seed_order(lab)
+    zara_id, adam_id = await seed_order(lab)
     await close_tenure(client, auth)
 
     members = (await client.get("/api/v1/tenures/1/member-snapshots", headers=auth)).json()
-    assert [row["member_id"] for row in members] == [1, 2]
+    assert [row["member_id"] for row in members] == [int(ACTOR), zara_id, adam_id]
 
     assets = (await client.get("/api/v1/tenures/1/asset-snapshots", headers=auth)).json()
     assert [row["asset_id"] for row in assets] == [1, 2]
 
     holdings = (await client.get("/api/v1/tenures/1/holding-snapshots", headers=auth)).json()
-    assert [(row["asset_id"], row["member_id"]) for row in holdings] == [(1, 1), (2, 1)]
+    assert [(row["asset_id"], row["member_id"]) for row in holdings] == [
+        (1, zara_id),
+        (2, zara_id),
+    ]
 
 
 # ---- 401 / 404 / 422 ---------------------------------------------------------

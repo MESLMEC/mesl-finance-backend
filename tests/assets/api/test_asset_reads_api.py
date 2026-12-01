@@ -39,7 +39,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import TestDb
+from tests.conftest import TestDb, new_iam_subject
 
 STATE_FIELDS = {
     "asset_id",
@@ -76,7 +76,9 @@ async def asset(
 
 
 async def borrower(client: AsyncClient, auth: dict[str, str], name: str = "Ayesha") -> int:
-    member = await client.post("/api/v1/members", json={"name": name}, headers=auth)
+    member = await client.post(
+        "/api/v1/members", json={"name": name, "iam_subject": new_iam_subject()}, headers=auth
+    )
     assert member.status_code == 201
     started = await client.post(
         f"/api/v1/members/{member.json()['id']}/periods/start",
