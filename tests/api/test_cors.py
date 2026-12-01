@@ -4,6 +4,9 @@ Approved brief (triage ACCEPT, user: "as per your suggestions"): origins from th
 `Settings.cors_origins` (empty default = current behaviour, no wildcard), bearer-only
 (allow_credentials=False), allow_methods ["GET", "POST"] (Q4=a).
 
+Issue #16 stage 2 (user: "6. allow delete cors.") supersedes that method list:
+a real `DELETE` verb now deletes an unreferenced member, so `DELETE` joins it.
+
 The approved tests use NO database: preflights are answered by the middleware before
 routing (starlette/middleware/cors.py:86) and the simple requests below fail at 401
 before any use case runs, exactly like the create_app probe of the triage session.
@@ -32,7 +35,7 @@ from mesl_finance.shared.settings import Settings
 ALLOWED = "http://localhost:5173"
 DISALLOWED = "http://evil.example"
 
-ALLOW_METHODS = ["GET", "POST"]  # approved brief Q4=a: the API's whole surface
+ALLOW_METHODS = ["GET", "POST", "DELETE"]  # issue #16 stage 2 supersedes D-181 Q4=a
 
 
 def settings_with(origins: list[str] | None = None) -> Settings:
@@ -69,6 +72,23 @@ def test_preflight_from_an_allowed_origin_is_answered() -> None:
     requested_allowed = response.headers["access-control-allow-headers"].lower()
     assert "authorization" in requested_allowed
     assert "content-type" in requested_allowed
+
+
+def test_a_delete_preflight_is_allowed() -> None:
+    """Issue #16 stage 2: the browser must be allowed to send a real DELETE."""
+    client = TestClient(create_app(settings_with([ALLOWED])))
+
+    response = client.options(
+        "/api/v1/members/1",
+        headers={
+            "Origin": ALLOWED,
+            "Access-Control-Request-Method": "DELETE",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == ALLOWED
+    assert "DELETE" in response.headers["access-control-allow-methods"].split(", ")
 
 
 def test_a_simple_get_from_an_allowed_origin_carries_the_header() -> None:

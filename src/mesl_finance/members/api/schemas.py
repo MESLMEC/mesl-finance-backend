@@ -12,6 +12,28 @@ class MemberOut(BaseModel):
     note: str = Field(description="Free notes; NOT the money story")
 
 
+class IdentityOut(BaseModel):
+    issuer: str = Field(description="The identity provider that issued the subject")
+    subject: str = Field(description="The provider's stable subject for this person")
+
+
+class MovedIdentityOut(BaseModel):
+    issuer: str = Field(description="The identity provider that issued the subject")
+    subject: str = Field(description="The provider's stable subject for this person")
+    member_id: int = Field(description="The member the identity now points at")
+
+
+class MoveIdentityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    issuer: str = Field(description="An existing identity's issuer; blank refused (422)")
+    subject: str = Field(description="An existing identity's subject; blank refused (422)")
+
+
+class DeletedMemberOut(BaseModel):
+    id: int = Field(description="The deleted member")
+
+
 class CreateMemberRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

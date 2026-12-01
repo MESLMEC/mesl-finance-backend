@@ -56,6 +56,7 @@ OPENAPI_VERSION = "3.1.0"
 
 # The operations of the features built so far, in sorted order. Extend it with each API step.
 EXPECTED_OPERATIONS: list[tuple[str, str]] = [
+    ("DELETE", "/api/v1/members/{member_id}"),
     ("GET", "/api/v1/allocation-context"),
     ("GET", "/api/v1/assets"),
     ("GET", "/api/v1/assets/activity"),
@@ -72,6 +73,7 @@ EXPECTED_OPERATIONS: list[tuple[str, str]] = [
     ("GET", "/api/v1/health"),
     ("GET", "/api/v1/members"),
     ("GET", "/api/v1/members/{member_id}/adjustments"),
+    ("GET", "/api/v1/members/{member_id}/identities"),
     ("GET", "/api/v1/members/{member_id}/periods"),
     ("GET", "/api/v1/reconciliation-status"),
     ("GET", "/api/v1/shutdown-weeks"),
@@ -101,6 +103,7 @@ EXPECTED_OPERATIONS: list[tuple[str, str]] = [
     ("POST", "/api/v1/members"),
     ("POST", "/api/v1/members/{member_id}/adjustments"),
     ("POST", "/api/v1/members/{member_id}/edit"),
+    ("POST", "/api/v1/members/{member_id}/identities/move"),
     ("POST", "/api/v1/members/{member_id}/periods/end"),
     ("POST", "/api/v1/members/{member_id}/periods/start"),
     ("POST", "/api/v1/reconciliations"),

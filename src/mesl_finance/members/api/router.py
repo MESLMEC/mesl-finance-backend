@@ -7,18 +7,25 @@ from mesl_finance.members.api.schemas import (
     AdjustmentOut,
     CreateAdjustmentRequest,
     CreateMemberRequest,
+    DeletedMemberOut,
     EditMemberRequest,
     EndPeriodRequest,
+    IdentityOut,
     MemberOut,
     MembershipPeriodOut,
+    MovedIdentityOut,
+    MoveIdentityRequest,
     StartPeriodRequest,
 )
 from mesl_finance.members.application.create_member import CreateMember, CreateMemberCommand
+from mesl_finance.members.application.delete_member import DeleteMember
 from mesl_finance.members.application.edit_member import EditMember, EditMemberCommand
 from mesl_finance.members.application.end_membership import EndMembership
 from mesl_finance.members.application.list_adjustments import ListAdjustments
+from mesl_finance.members.application.list_member_identities import ListMemberIdentities
 from mesl_finance.members.application.list_members import ListMembers
 from mesl_finance.members.application.list_membership_periods import ListMembershipPeriods
+from mesl_finance.members.application.move_identity import MoveIdentity, MoveIdentityCommand
 from mesl_finance.members.application.record_adjustment import (
     RecordAdjustment,
     RecordAdjustmentCommand,
@@ -61,6 +68,18 @@ def get_end_membership(request: Request) -> EndMembership:
 
 def get_list_membership_periods(request: Request) -> ListMembershipPeriods:
     return cast(ListMembershipPeriods, request.app.state.list_membership_periods)
+
+
+def get_move_identity(request: Request) -> MoveIdentity:
+    return cast(MoveIdentity, request.app.state.move_identity)
+
+
+def get_delete_member(request: Request) -> DeleteMember:
+    return cast(DeleteMember, request.app.state.delete_member)
+
+
+def get_list_member_identities(request: Request) -> ListMemberIdentities:
+    return cast(ListMemberIdentities, request.app.state.list_member_identities)
 
 
 def _out(view: MemberView) -> MemberOut:
@@ -141,6 +160,88 @@ async def get_members(
     """Every member, id order. Balances never here — `GET /dues` owns standing."""
     views = await list_members(actor=user)
     return [_out(view) for view in views]
+
+
+@router.post(
+    "/members/{member_id}/identities/move",
+    summary="Move an identity to another member",
+    responses=problem_responses(401, 404, 409, 422),
+)
+async def post_move_identity(
+    member_id: int,
+    body: MoveIdentityRequest,
+    user: Annotated[str, Depends(current_actor)],
+    move_identity: Annotated[MoveIdentity, Depends(get_move_identity)],
+) -> MovedIdentityOut:
+    """Re-point an existing `(issuer, subject)` identity to the member in the URL.
+
+    The repair path for a duplicate member created on first login: move its
+    identity to the keeper, then delete the empty duplicate. Moving an
+    identity already on this member is a no-op (200). Unknown identity or
+    unknown member 404; a blank pair is 422 `validation_failed`; a concurrent
+    move of the same pair is 409 `unique`.
+    """
+    view = await move_identity(
+        member_id,
+        MoveIdentityCommand(issuer=body.issuer, subject=body.subject),
+        actor=user,
+    )
+    if view is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"identity ({body.issuer}, {body.subject}) is unknown, "
+                f"or member {member_id} does not exist"
+            ),
+        )
+    return MovedIdentityOut(
+        issuer=view.issuer,
+        subject=view.subject,
+        member_id=view.member_id,
+    )
+
+
+@router.get(
+    "/members/{member_id}/identities",
+    summary="List a member's identities",
+    responses=problem_responses(401, 404, 422),
+)
+async def get_identities(
+    member_id: int,
+    user: Annotated[str, Depends(current_actor)],
+    list_member_identities: Annotated[ListMemberIdentities, Depends(get_list_member_identities)],
+) -> list[IdentityOut]:
+    """The `(issuer, subject)` pairs linked to the member; `[]` when none.
+
+    Identity repair reads this to learn the pair to move. Unknown member 404.
+    """
+    views = await list_member_identities(member_id, actor=user)
+    if views is None:
+        raise HTTPException(status_code=404, detail=f"member {member_id} does not exist")
+    return [IdentityOut(issuer=view.issuer, subject=view.subject) for view in views]
+
+
+@router.delete(
+    "/members/{member_id}",
+    summary="Delete an unreferenced member",
+    responses=problem_responses(401, 404, 409, 422),
+)
+async def delete_member_row(
+    member_id: int,
+    user: Annotated[str, Depends(current_actor)],
+    delete_member: Annotated[DeleteMember, Depends(get_delete_member)],
+) -> DeletedMemberOut:
+    """Remove a duplicate member AFTER its identity was moved away.
+
+    Only a member with zero references in any table may go. An identity,
+    membership period, adjustment, ledger row, asset event or handover
+    snapshot blocks it with 409 `rule_violation`, naming the tables and
+    counts. Unknown member 404.
+    """
+    deleted = await delete_member(member_id, actor=user)
+    if deleted is None:
+        raise HTTPException(status_code=404, detail=f"member {member_id} does not exist")
+    return DeletedMemberOut(id=deleted)
 
 
 @router.post(

@@ -1019,6 +1019,20 @@
         "title": "CreateMemberRequest",
         "type": "object"
       },
+      "DeletedMemberOut": {
+        "properties": {
+          "id": {
+            "description": "The deleted member",
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "DeletedMemberOut",
+        "type": "object"
+      },
       "DepositRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1934,6 +1948,26 @@
         "title": "HoldingSnapshotOut",
         "type": "object"
       },
+      "IdentityOut": {
+        "properties": {
+          "issuer": {
+            "description": "The identity provider that issued the subject",
+            "title": "Issuer",
+            "type": "string"
+          },
+          "subject": {
+            "description": "The provider's stable subject for this person",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "subject"
+        ],
+        "title": "IdentityOut",
+        "type": "object"
+      },
       "IncomeSource": {
         "description": "The `income_source` enum (db/schema.sql:241).",
         "enum": [
@@ -2150,6 +2184,53 @@
           "end_date"
         ],
         "title": "MembershipPeriodOut",
+        "type": "object"
+      },
+      "MoveIdentityRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "An existing identity's issuer; blank refused (422)",
+            "title": "Issuer",
+            "type": "string"
+          },
+          "subject": {
+            "description": "An existing identity's subject; blank refused (422)",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "subject"
+        ],
+        "title": "MoveIdentityRequest",
+        "type": "object"
+      },
+      "MovedIdentityOut": {
+        "properties": {
+          "issuer": {
+            "description": "The identity provider that issued the subject",
+            "title": "Issuer",
+            "type": "string"
+          },
+          "member_id": {
+            "description": "The member the identity now points at",
+            "title": "Member Id",
+            "type": "integer"
+          },
+          "subject": {
+            "description": "The provider's stable subject for this person",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "subject",
+          "member_id"
+        ],
+        "title": "MovedIdentityOut",
         "type": "object"
       },
       "ReconcileOut": {
@@ -8304,6 +8385,225 @@
         ]
       }
     },
+    "/api/v1/members/{member_id}": {
+      "delete": {
+        "description": "Remove a duplicate member AFTER its identity was moved away.\n\nOnly a member with zero references in any table may go. An identity,\nmembership period, adjustment, ledger row, asset event or handover\nsnapshot blocks it with 409 `rule_violation`, naming the tables and\ncounts. Unknown member 404.",
+        "operationId": "delete_member_row_api_v1_members__member_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedMemberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthenticated: the bearer JWT is missing, expired or forged."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Nothing here: the id in the URL is unknown to the lab (the detail names it)."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "PostgreSQL owns the lab's rules and refused: money history is immutable, closed tenures are locked, balances have floors. A wrong amount is corrected with the fix/correction action, never edited in place."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "The pydantic validation errors, one {loc, msg} each",
+                      "items": {
+                        "properties": {
+                          "loc": {
+                            "description": "Where in the request the value sits",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "msg": {
+                            "description": "Why the value was refused",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request shape is refused: non-whole BDT numbers, blank notes, unknown references, unknown fields, malformed ids."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete an unreferenced member",
+        "tags": [
+          "members"
+        ]
+      }
+    },
     "/api/v1/members/{member_id}/adjustments": {
       "get": {
         "description": "Their full adjustment history, id order; `[]` when none. Unknown member 404.",
@@ -8898,6 +9198,418 @@
           }
         ],
         "summary": "Edit member labels",
+        "tags": [
+          "members"
+        ]
+      }
+    },
+    "/api/v1/members/{member_id}/identities": {
+      "get": {
+        "description": "The `(issuer, subject)` pairs linked to the member; `[]` when none.\n\nIdentity repair reads this to learn the pair to move. Unknown member 404.",
+        "operationId": "get_identities_api_v1_members__member_id__identities_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IdentityOut"
+                  },
+                  "title": "Response Get Identities Api V1 Members  Member Id  Identities Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthenticated: the bearer JWT is missing, expired or forged."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Nothing here: the id in the URL is unknown to the lab (the detail names it)."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "The pydantic validation errors, one {loc, msg} each",
+                      "items": {
+                        "properties": {
+                          "loc": {
+                            "description": "Where in the request the value sits",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "msg": {
+                            "description": "Why the value was refused",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request shape is refused: non-whole BDT numbers, blank notes, unknown references, unknown fields, malformed ids."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List a member's identities",
+        "tags": [
+          "members"
+        ]
+      }
+    },
+    "/api/v1/members/{member_id}/identities/move": {
+      "post": {
+        "description": "Re-point an existing `(issuer, subject)` identity to the member in the URL.\n\nThe repair path for a duplicate member created on first login: move its\nidentity to the keeper, then delete the empty duplicate. Moving an\nidentity already on this member is a no-op (200). Unknown identity or\nunknown member 404; a blank pair is 422 `validation_failed`; a concurrent\nmove of the same pair is 409 `unique`.",
+        "operationId": "post_move_identity_api_v1_members__member_id__identities_move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIdentityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovedIdentityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthenticated: the bearer JWT is missing, expired or forged."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Nothing here: the id in the URL is unknown to the lab (the detail names it)."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "PostgreSQL owns the lab's rules and refused: money history is immutable, closed tenures are locked, balances have floors. A wrong amount is corrected with the fix/correction action, never edited in place."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "The pydantic validation errors, one {loc, msg} each",
+                      "items": {
+                        "properties": {
+                          "loc": {
+                            "description": "Where in the request the value sits",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "msg": {
+                            "description": "Why the value was refused",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request shape is refused: non-whole BDT numbers, blank notes, unknown references, unknown fields, malformed ids."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Move an identity to another member",
         "tags": [
           "members"
         ]

@@ -2,6 +2,7 @@ from datetime import date
 from typing import Protocol
 
 from mesl_finance.members.domain.adjustment import AdjustmentView, MemberAdjustment
+from mesl_finance.members.domain.identity import IdentityView
 from mesl_finance.members.domain.member import (
     Member,
     MembershipPeriod,
@@ -40,11 +41,27 @@ class MemberRepository(Protocol):
         """One member's periods in id order; None when the member does not exist."""
         ...
 
+    async def references_to(self, member_id: int) -> dict[str, int]:
+        """Row counts in every table that references the member, by table name."""
+        ...
+
+    async def delete(self, member_id: int) -> bool:
+        """Delete the member row; False when the id does not exist."""
+        ...
+
 
 class MemberIdentityRepository(Protocol):
     async def member_id_for(self, issuer: str, subject: str) -> int | None: ...
 
     async def add(self, member_id: int, issuer: str, subject: str) -> None: ...
+
+    async def move(self, issuer: str, subject: str, member_id: int) -> IdentityView | None:
+        """Re-point one identity (DELETE + INSERT); None when it does not exist."""
+        ...
+
+    async def list_for(self, member_id: int) -> list[IdentityView] | None:
+        """One member's identities in issuer/subject order; None when unknown."""
+        ...
 
 
 class MemberUnitOfWork(UnitOfWork, Protocol):

@@ -20,6 +20,10 @@ def _member_view(row: Any) -> MemberView:
     )
 
 
+def _reference(row: Any) -> tuple[str, int]:
+    return str(row[0]), int(row[1])
+
+
 def _period_view(row: Any) -> MembershipPeriodView:
     return MembershipPeriodView(
         id=int(row[0]),
@@ -123,6 +127,42 @@ class SqlMemberRepository:
             {"member_id": member_id},
         )
         return [_period_view(row) for row in result.all()]
+
+    async def references_to(self, member_id: int) -> dict[str, int]:
+        # Every table whose foreign key points at members (db/schema.sql).
+        result = await self._uow.execute(
+            """
+            SELECT 'membership_periods', count(*) FROM membership_periods
+             WHERE member_id = :id
+            UNION ALL
+            SELECT 'member_adjustments', count(*) FROM member_adjustments
+             WHERE member_id = :id
+            UNION ALL
+            SELECT 'ledger_transactions', count(*) FROM ledger_transactions
+             WHERE member_id = :id
+            UNION ALL
+            SELECT 'asset_events', count(*) FROM asset_events
+             WHERE member_id = :id
+            UNION ALL
+            SELECT 'tenure_member_snapshots', count(*) FROM tenure_member_snapshots
+             WHERE member_id = :id
+            UNION ALL
+            SELECT 'tenure_holding_snapshots', count(*) FROM tenure_holding_snapshots
+             WHERE member_id = :id
+            UNION ALL
+            SELECT 'member_identities', count(*) FROM member_identities
+             WHERE member_id = :id
+            """,
+            {"id": member_id},
+        )
+        return dict(_reference(row) for row in result.all())
+
+    async def delete(self, member_id: int) -> bool:
+        result = await self._uow.execute(
+            "DELETE FROM members WHERE id = :id RETURNING id",
+            {"id": member_id},
+        )
+        return result.first() is not None
 
 
 def _adjustment_view(row: Any) -> AdjustmentView:

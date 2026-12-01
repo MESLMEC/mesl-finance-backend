@@ -64,11 +64,14 @@ from mesl_finance.ledger.application.record_transfer import RecordTransfer
 from mesl_finance.ledger.infrastructure.unit_of_work import SqlLedgerUnitOfWork
 from mesl_finance.members.api.router import router as members_router
 from mesl_finance.members.application.create_member import CreateMember
+from mesl_finance.members.application.delete_member import DeleteMember
 from mesl_finance.members.application.edit_member import EditMember
 from mesl_finance.members.application.end_membership import EndMembership
 from mesl_finance.members.application.list_adjustments import ListAdjustments
+from mesl_finance.members.application.list_member_identities import ListMemberIdentities
 from mesl_finance.members.application.list_members import ListMembers
 from mesl_finance.members.application.list_membership_periods import ListMembershipPeriods
+from mesl_finance.members.application.move_identity import MoveIdentity
 from mesl_finance.members.application.provision_member import ProvisionMember
 from mesl_finance.members.application.record_adjustment import RecordAdjustment
 from mesl_finance.members.application.start_membership import StartMembership
@@ -246,11 +249,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     # Issue (Q-004): browser origins allowed to call the API, from MESL_CORS_ORIGINS.
     # Empty default keeps every response header-free (tests/api/test_cors.py). Bearer
-    # only, so no credentials mode; the API's whole surface is GET/POST.
+    # only, so no credentials mode; DELETE removes an unreferenced duplicate member.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["authorization", "idempotency-key"],
     )
     app.state.engine = engine
@@ -298,6 +301,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.list_members = ListMembers(member_unit_of_work)
     app.state.edit_member = EditMember(member_unit_of_work)
+    app.state.move_identity = MoveIdentity(member_unit_of_work)
+    app.state.delete_member = DeleteMember(member_unit_of_work)
+    app.state.list_member_identities = ListMemberIdentities(member_unit_of_work)
     app.state.start_membership = StartMembership(member_unit_of_work)
     app.state.end_membership = EndMembership(member_unit_of_work)
     app.state.list_membership_periods = ListMembershipPeriods(member_unit_of_work)
