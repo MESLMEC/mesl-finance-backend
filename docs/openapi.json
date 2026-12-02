@@ -2233,6 +2233,86 @@
         "title": "MovedIdentityOut",
         "type": "object"
       },
+      "MyLoanOut": {
+        "description": "One asset the caller still holds.",
+        "properties": {
+          "asset_id": {
+            "description": "The asset",
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "asset_name": {
+            "description": "Its name",
+            "title": "Asset Name",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Units still held (never zero)",
+            "title": "Quantity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asset_id",
+          "asset_name",
+          "quantity"
+        ],
+        "title": "MyLoanOut",
+        "type": "object"
+      },
+      "MyTransactionOut": {
+        "description": "One fee payment or refund the ledger links to the caller.",
+        "properties": {
+          "amount": {
+            "description": "Signed whole BDT: positive paid in, negative refunded out",
+            "title": "Amount",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The ledger entry",
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "\"deposit\" for a fee paid, \"expense\" for a refund",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "description": "What it was for; empty when nothing was written",
+            "title": "Note",
+            "type": "string"
+          },
+          "occurred_on": {
+            "description": "The day it happened",
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Weekly-fee payments only; null on a refund",
+            "title": "Source"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "occurred_on",
+          "note",
+          "source",
+          "amount"
+        ],
+        "title": "MyTransactionOut",
+        "type": "object"
+      },
       "ReconcileOut": {
         "description": "The recorded reconciliation, read back from the stored row.",
         "properties": {
@@ -8138,6 +8218,215 @@
         ]
       }
     },
+    "/api/v1/me/loans": {
+      "get": {
+        "description": "The caller's non-zero holdings from `who_has_what` (B-01).\n\nA fully returned lend leaves the list; `quantity` is what is still held.\nNo holdings is `[]`, never 404.",
+        "operationId": "get_my_loans_api_v1_me_loans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyLoanOut"
+                  },
+                  "title": "Response Get My Loans Api V1 Me Loans Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthenticated: the bearer JWT is missing, expired or forged."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The assets I still hold",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/standing": {
+      "get": {
+        "description": "Only the caller's own row of `member_standing()` (B-01).\n\nEvery number is PostgreSQL's, computed for the database's current date:\n`owed` is the weekly rates their membership periods cover, `credits` is\ntheir fee payments minus refunds plus adjustments, and `balance` is\n`credits - owed` (negative = behind). A member with no membership period\nanswers zeros and `is_member_now: false`.",
+        "operationId": "get_my_standing_api_v1_me_standing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthenticated: the bearer JWT is missing, expired or forged."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My own dues, credits and balance",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/transactions": {
+      "get": {
+        "description": "The ledger entries linked to the caller, every tenure, in id order.\n\nEach row is `{id, kind, occurred_on, note, source, amount}`: `amount` is\nthe entry's signed net effect, so a weekly fee paid is positive and a\nrefund is negative. A wrong amount is never edited; a fix shows only its\nreplacement (db/schema.sql:426-430). No rows is `[]`, never 404.",
+        "operationId": "get_my_transactions_api_v1_me_transactions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyTransactionOut"
+                  },
+                  "title": "Response Get My Transactions Api V1 Me Transactions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "RFC 9457 problem+json: what failed, its machine code, what to do",
+                  "properties": {
+                    "code": {
+                      "description": "Machine name of the problem class: invalid_token, not_found, unique, rule_violation, unknown_reference, validation_failed, validation_error, date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "description": "What happened and what to do; names the offending id or constraint",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "The HTTP status of the answer",
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "Short human title of the problem class",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "The problem type URN, e.g. urn:mesl:problem:rule_violation",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthenticated: the bearer JWT is missing, expired or forged."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My own fee payments and refunds",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/members": {
       "get": {
         "description": "Every member, id order. Balances never here \u2014 `GET /dues` owns standing.",
@@ -12172,6 +12461,10 @@
     {
       "description": "The weekly rate (per member, whole BDT; a rate change only affects future weeks, B-05), shutdown weeks (name each Sunday explicitly; a shutdown forgives whole weeks, B-08 \u2014 undo a mistake by naming the same Sunday with `is_shutdown=false`, newest row wins, and `GET /shutdown-weeks/state` answers which weeks are shut now), and `GET /dues`: every member, what they owe, credits, and when arrears started. A member's fee payment is a deposit with source `weekly_fee` (ledger tag)",
       "name": "fees"
+    },
+    {
+      "description": "A signed-in member's own view, read-only (B-01): their dues and credits (`/me/standing`, the same numbers as `GET /dues` but only their row), their own fee payments and refunds (`/me/transactions`, signed amounts), and the assets they still hold (`/me/loans`). Every `/me` route uses the caller's resolved finance member; a request can never name someone else. A `member` token reaches only these routes; every write and every other read stays treasurer-only",
+      "name": "me"
     },
     {
       "description": "What the lab owns and holds. Choose: mode `individual` = one unit per row (a device, a multimeter serial by tag), mode `counted` = a quantity per row (kits, components); `ownership` admin = came from the college admin (their damaged items queue for replacement, `/replacement-queue`), lab = lab money bought it (db/schema.sql:639-640). Consumables are never tracked (B-21). RECORDING A PURCHASE: record the expense first (`POST /expenses`), then the acquisition (kind `acquired`, source `purchase`) must name that payment in `ledger_transaction_id` \u2014 that link is the item's only cost record (D-163, db/schema.sql 0002). A lent/lost/damaged event names who had it (member_id), damage needs a note (db/schema.sql rules), lend-to-nothing is refused. Fix an event via `/events/{event_id}/fix` (reversal + replacement), never an edit",

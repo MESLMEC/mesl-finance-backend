@@ -4,12 +4,17 @@ from mesl_finance.auth.application.ports import (
     TokenVerifier,
     UserInfoProvider,
 )
-from mesl_finance.auth.domain.principal import Principal
+from mesl_finance.auth.domain.principal import Caller, Principal
 from mesl_finance.shared.errors import Forbidden, ProfileIncomplete, Unique
 
 
-class ResolveActor:
-    """Verify caller identity, resolve its finance member, then enforce treasurer access."""
+class ResolveCaller:
+    """Verify caller identity, resolve its finance member, report its role.
+
+    Both finance roles pass (issue #16, stage 3: a member token may call the
+    `/me` reads); the treasurer-only gate stays in the `current_actor`
+    dependency, so every existing route keeps its 403 for a member.
+    """
 
     def __init__(
         self,
@@ -23,7 +28,7 @@ class ResolveActor:
         self._userinfo = userinfo
         self._provisioner = provisioner
 
-    async def __call__(self, token: str) -> str:
+    async def __call__(self, token: str) -> Caller:
         principal = await self._verifier.verify(token)
         if not principal.has_finance_role:
             raise Forbidden
@@ -45,9 +50,7 @@ class ResolveActor:
                 if member_id is None:
                     raise
 
-        if not principal.is_treasurer:
-            raise Forbidden
-        return str(member_id)
+        return Caller(member_id=str(member_id), is_treasurer=principal.is_treasurer)
 
     async def _member_id(self, principal: Principal) -> int | None:
         return await self._identities.member_id_for(

@@ -18,3 +18,15 @@ class Principal:
     @property
     def is_treasurer(self) -> bool:
         return TREASURER_ROLE in self.roles
+
+
+@dataclass(frozen=True)
+class Caller:
+    """An authenticated finance user (issue #16, stage 3).
+
+    `member_id` is the finance member id as text: it is the database actor
+    (`app.actor`) and the owner of every `/me` read.
+    """
+
+    member_id: str
+    is_treasurer: bool

@@ -19,7 +19,7 @@ from mesl_finance.assets.application.read_asset_state import (
 )
 from mesl_finance.assets.application.record_event import RecordAssetEvent
 from mesl_finance.assets.infrastructure.unit_of_work import SqlAssetUnitOfWork
-from mesl_finance.auth.application.resolve_actor import ResolveActor
+from mesl_finance.auth.application.resolve_caller import ResolveCaller
 from mesl_finance.auth.infrastructure.oidc import OidcAccessTokenVerifier, OidcDiscovery
 from mesl_finance.auth.infrastructure.userinfo import OidcUserInfo
 from mesl_finance.cost_centers.api.router import router as cost_centers_router
@@ -62,6 +62,9 @@ from mesl_finance.ledger.application.record_expense import RecordExpense
 from mesl_finance.ledger.application.record_refund import RecordRefund
 from mesl_finance.ledger.application.record_transfer import RecordTransfer
 from mesl_finance.ledger.infrastructure.unit_of_work import SqlLedgerUnitOfWork
+from mesl_finance.me.api.router import router as me_router
+from mesl_finance.me.application.read_me import GetMyStanding, ListMyLoans, ListMyTransactions
+from mesl_finance.me.infrastructure.unit_of_work import SqlMeUnitOfWork
 from mesl_finance.members.api.router import router as members_router
 from mesl_finance.members.application.create_member import CreateMember
 from mesl_finance.members.application.delete_member import DeleteMember
@@ -184,6 +187,15 @@ OPENAPI_TAGS = [
         " member's fee payment is a deposit with source `weekly_fee` (ledger tag)",
     },
     {
+        "name": "me",
+        "description": "A signed-in member's own view, read-only (B-01): their dues and"
+        " credits (`/me/standing`, the same numbers as `GET /dues` but only their row), their"
+        " own fee payments and refunds (`/me/transactions`, signed amounts), and the assets they"
+        " still hold (`/me/loans`). Every `/me` route uses the caller's resolved finance member;"
+        " a request can never name someone else. A `member` token reaches only these routes;"
+        " every write and every other read stays treasurer-only",
+    },
+    {
         "name": "assets",
         "description": "What the lab owns and holds. Choose: mode `individual` = one unit per"
         " row (a device, a multimeter serial by tag), mode `counted` = a quantity per row"
@@ -293,7 +305,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     create_member = CreateMember(member_unit_of_work, config.oidc_issuer)
     provision_member = ProvisionMember(create_member)
     app.state.create_member = create_member
-    app.state.resolve_actor = ResolveActor(
+    app.state.resolve_caller = ResolveCaller(
         verifier=verifier,
         identities=SqlMemberIdentityDirectory(member_unit_of_work),
         userinfo=userinfo,
@@ -309,6 +321,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.list_membership_periods = ListMembershipPeriods(member_unit_of_work)
     app.state.record_adjustment = RecordAdjustment(member_unit_of_work)
     app.state.list_adjustments = ListAdjustments(member_unit_of_work)
+
+    def me_unit_of_work(actor: str) -> SqlMeUnitOfWork:
+        return SqlMeUnitOfWork(engine, actor)
+
+    app.state.get_my_standing = GetMyStanding(me_unit_of_work)
+    app.state.list_my_transactions = ListMyTransactions(me_unit_of_work)
+    app.state.list_my_loans = ListMyLoans(me_unit_of_work)
 
     def fee_unit_of_work(actor: str) -> SqlFeeUnitOfWork:
         return SqlFeeUnitOfWork(engine, actor)
@@ -360,6 +379,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(envelopes_router, prefix=API_PREFIX)
     app.include_router(cost_centers_router, prefix=API_PREFIX)
     app.include_router(members_router, prefix=API_PREFIX)
+    app.include_router(me_router, prefix=API_PREFIX)
     app.include_router(fees_router, prefix=API_PREFIX)
     app.include_router(health_router, prefix=API_PREFIX)
     app.include_router(reconciliation_router, prefix=API_PREFIX)

@@ -62,6 +62,9 @@ from tests.api.test_export_openapi import EXPECTED_OPERATIONS, schema_only_setti
 # meta-test below fails the project the moment the table goes stale.
 EXPECTED_ERRORS: dict[tuple[str, str], list[int]] = {
     ("GET", "/api/v1/health"): [401],
+    ("GET", "/api/v1/me/loans"): [401],
+    ("GET", "/api/v1/me/standing"): [401],
+    ("GET", "/api/v1/me/transactions"): [401],
     ("GET", "/api/v1/entries"): [401, 422],
     ("POST", "/api/v1/deposits"): [401, 409, 422],
     ("POST", "/api/v1/expenses"): [401, 409, 422],
@@ -125,6 +128,7 @@ TAG_NAMES = (
     "envelopes",
     "cost-centers",
     "members",
+    "me",
     "fees",
     "health",
     "reconciliation",
