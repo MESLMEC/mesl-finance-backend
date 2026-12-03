@@ -7,7 +7,13 @@ from mesl_finance.auth.application.resolve_caller import ResolveCaller
 from mesl_finance.auth.domain.principal import Caller
 from mesl_finance.shared.errors import Forbidden, InvalidToken
 
-_bearer = HTTPBearer(auto_error=False)
+_bearer = HTTPBearer(
+    auto_error=False,
+    bearerFormat="JWT",
+    description="Campus OIDC access token (RS256), verified against the issuer's JWKS."
+    " Roles come from the configured project claim: a `treasurer` may call every route,"
+    " a `member` may call only `/me/*`.",
+)
 
 
 async def current_member(

@@ -43,9 +43,10 @@ _PROPERTIES: tuple[tuple[str, dict[str, Any]], ...] = (
         "code",
         {
             "type": "string",
-            "description": "Machine name of the problem class: invalid_token, not_found, unique,"
-            " rule_violation, unknown_reference, validation_failed, validation_error,"
-            " date_before_tenure, no_open_tenure, invalid_credentials, http_error",
+            "description": "Machine name of the problem class: invalid_token, forbidden,"
+            " profile_incomplete, not_found, unique, rule_violation, unknown_reference,"
+            " validation_failed, validation_error, date_before_tenure, no_open_tenure,"
+            " upstream_unavailable, http_error",
         },
     ),
 )
@@ -71,6 +72,8 @@ _ERRORS_PROPERTY: tuple[str, dict[str, Any]] = (
 
 _DESCRIPTION_AT: dict[int, str] = {
     401: "Unauthenticated: the bearer JWT is missing, expired or forged.",
+    403: "Authenticated but not allowed: the token carries no finance role, a `member`"
+    " token called a treasurer-only route, or the profile has no name yet.",
     404: "Nothing here: the id in the URL is unknown to the lab (the detail names it).",
     409: "PostgreSQL owns the lab's rules and refused: money history is immutable, closed"
     " tenures are locked, balances have floors. A wrong amount is corrected with the"

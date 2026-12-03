@@ -30,8 +30,7 @@ src/mesl_finance/
   main.py                         # composition root — the only module that knows every layer
 ```
 
-Features: `assets`, `auth`, `cost_centers`, `envelopes`, `fees`, `health`, `ledger`, `members`,
-`reconciliation`, `tenures`.
+Features: `assets`, `auth`, `cost_centers`, `envelopes`, `fees`, `health`, `ledger`, `me`, `members`, `reconciliation`, `tenures`.
 
 The database schema (`db/schema.sql`) is migration 0001's payload and is never edited; later
 migrations follow the append-only convention in [`AGENTS.md`](AGENTS.md#5-database-rules)
@@ -89,6 +88,11 @@ uv run uvicorn --app-dir src mesl_finance.main:create_app --factory
   token as a bearer token. Roles come from the configured access-token claim, and the API accepts
   `treasurer` only when granted by `MESL_OIDC_ORG_ID`. First login with a finance role provisions
   the member from the OIDC userinfo `name`; the IdP account must exist first.
+- A `treasurer` token may call every route. A `member` token is read-only and may call only
+  `GET /api/v1/me/standing`, `/me/transactions` and `/me/loans`; every other route answers 403.
+  A valid token with no finance role is 403, and an unreachable identity provider is 503. The
+  frontend must request the `openid profile email` scopes so the first login can read the name
+  from userinfo.
 - Errors are RFC 9457 problem JSON (`problem+json`), produced by one shared error translator.
 - The API contract is the generated [`docs/openapi.json`](docs/openapi.json); there is no handwritten
   contract file. Regenerate it after any route change with:

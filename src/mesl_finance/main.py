@@ -89,6 +89,7 @@ from mesl_finance.reconciliation.application.read_reconciliation import (
 from mesl_finance.reconciliation.application.reconcile import Reconcile
 from mesl_finance.reconciliation.infrastructure.unit_of_work import SqlReconciliationUnitOfWork
 from mesl_finance.shared.api.problems import install_error_handlers
+from mesl_finance.shared.api.responses import problem_responses
 from mesl_finance.shared.infrastructure.database import create_engine
 from mesl_finance.shared.settings import Settings
 from mesl_finance.tenures.api.router import router as tenures_router
@@ -108,6 +109,13 @@ API_PREFIX = "/api/v1"
 OVERVIEW = """MESL Finance: the money, members, fees and assets of the lab.
 PostgreSQL owns every rule (db/schema.sql); these endpoints call them in one
 transaction each and translate what they refuse — nothing here invents a rule.
+
+Who may call: every route needs the campus OIDC access token as a bearer
+token. A `treasurer` may call every route; a `member` may call only the
+`/me/*` reads (own dues, own fee payments and refunds, own held assets) and
+gets 403 elsewhere. A valid token with no finance role is 403, a first login
+whose profile has no name is 403 `profile_incomplete`, and an unreachable
+identity provider is 503 `upstream_unavailable`.
 
 The money in one breath:
 - Every income lands first in the envelope named "Unallocated General" (the pool):
@@ -151,8 +159,8 @@ OPENAPI_TAGS = [
         " envelopes, and the corrections (fix-amount, edit-labels). MONEY IS IMMUTABLE"
         " (D-080/B-18): fix-amount writes a reversal + a replacement in ONE transaction —"
         " there is no edit or delete endpoint, by design. `GET /entries` lists the current"
-        " truth (fixed entries collapse into one line); it carries NO amounts on purpose"
-        " (db/schema.sql:426-430)",
+        " truth (fixed entries collapse into one line); its `lines` carry the signed"
+        " amounts and `net_effect`/`size` summarize the movement (db/schema.sql:426-430)",
     },
     {
         "name": "envelopes",
@@ -175,7 +183,9 @@ OPENAPI_TAGS = [
         "description": "Who belongs to the lab, membership periods (start once, end once), and"
         " the ledger-side adjustments: waivers (owed week excused), credit donations, opening"
         " balances, corrections. Periods overlap nothing: two open periods are refused"
-        " (db/schema.sql:101-102). No auto-expulsion exists (B-09) — dues show raw numbers",
+        " (db/schema.sql:101-102). No auto-expulsion exists (B-09) — dues show raw numbers."
+        " Identity rows (`member_identities`) map a campus `(issuer, subject)` pair to one"
+        " member; repair a duplicate with the move action, then delete the empty member",
     },
     {
         "name": "fees",
@@ -374,14 +384,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.list_holding_snapshots = ListHoldingSnapshots(tenure_unit_of_work)
 
     install_error_handlers(app)
-    app.include_router(assets_router, prefix=API_PREFIX)
-    app.include_router(ledger_router, prefix=API_PREFIX)
-    app.include_router(envelopes_router, prefix=API_PREFIX)
-    app.include_router(cost_centers_router, prefix=API_PREFIX)
-    app.include_router(members_router, prefix=API_PREFIX)
-    app.include_router(me_router, prefix=API_PREFIX)
-    app.include_router(fees_router, prefix=API_PREFIX)
-    app.include_router(health_router, prefix=API_PREFIX)
-    app.include_router(reconciliation_router, prefix=API_PREFIX)
-    app.include_router(tenures_router, prefix=API_PREFIX)
+    role_refusal = problem_responses(403)
+    app.include_router(assets_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(ledger_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(envelopes_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(cost_centers_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(members_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(me_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(fees_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(health_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(reconciliation_router, prefix=API_PREFIX, responses=role_refusal)
+    app.include_router(tenures_router, prefix=API_PREFIX, responses=role_refusal)
     return app

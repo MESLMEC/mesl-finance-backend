@@ -26,9 +26,10 @@ writes FastAPI's OWN document for `create_app(...)`:
 - a destination whose parent directory does not exist is created, so `docs/` comes
   from the generator rather than from a manual `mkdir`.
 
-Not tested here, on purpose: the generated document contains only what FastAPI knows
-(the success responses plus its own 422 `HTTPValidationError`); the RFC 9457 problem-JSON
-bodies (D-013, D-064) are not in it and no step authorises adding `responses=` metadata.
+Not tested here, on purpose: the document's guide, RFC 9457 problem-JSON declarations
+(D-013, D-064), security-scheme text and tags are pinned in
+`tests/api/test_openapi_documentation.py`; this file owns only the generated artifact, its
+byte stability and the operation inventory.
 
 The module is imported lazily: ruff classifies an import of a module that does not exist
 yet as third-party, so a module-level import would have to be re-sorted the moment /code
